@@ -85,7 +85,6 @@
     }
     .q-chip:active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
-    /* ChatGPT-Style Messages */
     .msg { word-wrap: break-word; font-size: 15.5px; line-height: 1.75; }
     .msg.user {
       align-self: flex-end; max-width: 82%;
@@ -287,7 +286,7 @@
     </div>
   </div>
 
-  <!-- Auth Modal (EmailJS 6-Digit OTP) -->
+  <!-- Auth Modal -->
   <div class="overlay hidden" id="authModal" onclick="if(event.target===this) closeModal('authModal')">
     <div class="modal">
       <div class="modal-head">
@@ -405,7 +404,7 @@
       prism: "Ask anything...",
       excel: "Paste data, ask formula, or attach .xlsx/.csv...",
       translate: "Type English or বাংলা to translate...",
-      studio: "Describe image/video, or attach a photo to edit..."
+      studio: "Describe exact image/video, or attach photo (＋) + edit command..."
     };
 
     function storage() { return state.userEmail ? localStorage : sessionStorage; }
@@ -596,29 +595,41 @@
       }
       return `
         <div class="starter-card">
-          <span class="starter-badge">🎨 STUDIO — IMAGE, EDIT & VIDEO</span>
+          <span class="starter-badge">🎨 STUDIO — SMART IMAGE, EDIT & VIDEO</span>
           <h2>${state.lang === "en" ? "VeriMind Studio" : "ভেরিমাইন্ড স্টুডিও"}</h2>
           <ul class="starter-list">
-            <li>• <strong>Create Image:</strong> Jekono scene/design likhe pathan — AI pic baniye dibe.</li>
-            <li>• <strong>Edit Photo (No Face Change):</strong> ＋ diye pic upload korun — lighting, color, cinematic filter, blur edit kore download korun.</li>
-            <li>• <strong>Video Lab:</strong> Animated video clip create & download korun.</li>
+            <li>• <strong>Create Image:</strong> Bangla/Banglish/English-e ja bolben, AI exact oirokom HD pic banabe.</li>
+            <li>• <strong>Edit Photo (No Face Change):</strong> ＋ diye pic upload kore edit command likhun (jemon: "cinematic koro", "background beach dao").</li>
+            <li>• <strong>Video Lab:</strong> Clean smooth animated video create & download korun.</li>
           </ul>
           <button class="btn-primary" onclick="state.mode='studio_edit';renderModes();document.getElementById('fileInput').click()">📎 Upload Photo to Edit</button>
           <div class="quick-chips">
-            <button class="q-chip" onclick="useStarter('Sunset over Padma river with golden boat, cinematic 4k', 'studio_img')">🖼 Create Sample Pic</button>
-            <button class="q-chip" onclick="useStarter('Rainy Dhaka street at night neon reflections', 'studio_vid')">🎬 Create Animated Video</button>
+            <button class="q-chip" onclick="useStarter('Padma nodir upore shondhar shundor nouka, realistic 4k', 'studio_img')">🖼 Create Sample Pic</button>
+            <button class="q-chip" onclick="useStarter('Brishtir rate Dhaka rasta neon light', 'studio_vid')">🎬 Create Smooth Video</button>
           </div>
         </div>`;
     }
 
-    function buildPhotoEditor(dataUrl, container) {
+    function detectInitialFilter(cmd) {
+      const t = (cmd || "").toLowerCase();
+      if (/b&w|black\s*and\s*white|সাদা\s*কালো|gray/.test(t)) return { b:102, c:118, s:0, blur:0, sepia:0, gray:100 };
+      if (/vintage|retro|old|পুরানো/.test(t)) return { b:102, c:95, s:85, blur:0, sepia:48, gray:0 };
+      if (/cinematic|movie|dramatic|সিনেমাটিক/.test(t)) return { b:94, c:126, s:115, blur:0, sepia:12, gray:0 };
+      if (/bright|light|আলো|উজ্জ্বল/.test(t)) return { b:125, c:106, s:112, blur:0, sepia:0, gray:0 };
+      if (/dark|moody|অন্ধকার/.test(t)) return { b:78, c:122, s:95, blur:0, sepia:0, gray:0 };
+      if (/vivid|color|রঙিন/.test(t)) return { b:105, c:112, s:150, blur:0, sepia:0, gray:0 };
+      if (/blur|soft|ব্লার/.test(t)) return { b:100, c:100, s:100, blur:3, sepia:0, gray:0 };
+      return { b:100, c:100, s:100, blur:0, sepia:0, gray:0 };
+    }
+
+    function buildPhotoEditor(dataUrl, container, initialCmd) {
       const card = document.createElement("div");
       card.className = "media-card";
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d");
       const img = new Image();
       img.crossOrigin = "anonymous";
-      const filters = { b: 100, c: 100, s: 100, blur: 0, sepia: 0, gray: 0 };
+      const filters = detectInitialFilter(initialCmd);
 
       const draw = () => {
         if (!img.naturalWidth) return;
@@ -636,9 +647,9 @@
       presets.className = "preset-row";
       const presetList = [
         { name: "Original", v: { b:100, c:100, s:100, blur:0, sepia:0, gray:0 } },
-        { name: "Cinematic", v: { b:95, c:122, s:115, blur:0, sepia:12, gray:0 } },
-        { name: "Vivid", v: { b:105, c:112, s:145, blur:0, sepia:0, gray:0 } },
-        { name: "Vintage", v: { b:102, c:95, s:85, blur:0, sepia:45, gray:0 } },
+        { name: "Cinematic", v: { b:94, c:126, s:115, blur:0, sepia:12, gray:0 } },
+        { name: "Vivid", v: { b:105, c:112, s:150, blur:0, sepia:0, gray:0 } },
+        { name: "Vintage", v: { b:102, c:95, s:85, blur:0, sepia:48, gray:0 } },
         { name: "B&W", v: { b:102, c:118, s:0, blur:0, sepia:0, gray:100 } }
       ];
       const controls = document.createElement("div");
@@ -688,7 +699,7 @@
       container.appendChild(card);
     }
 
-    async function createAnimatedVideo(imgUrl, captionText) {
+    async function createAnimatedVideo(imgUrl) {
       return new Promise((resolve) => {
         if (!window.MediaRecorder) { resolve(null); return; }
         const img = new Image();
@@ -705,21 +716,15 @@
           recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
           recorder.onstop = () => resolve(URL.createObjectURL(new Blob(chunks, { type: "video/webm" })));
           recorder.start();
-          const duration = 4500, start = performance.now();
+          const duration = 5000, start = performance.now();
           const renderFrame = (now) => {
             const t = Math.min(1, (now - start) / duration);
-            const zoom = 1 + t * 0.14;
+            const zoom = 1 + t * 0.16;
             const w = canvas.width * zoom, h = canvas.height * zoom;
+            const panX = (canvas.width - w) / 2 + Math.sin(t * Math.PI) * 14;
+            const panY = (canvas.height - h) / 2;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-            if (captionText) {
-              ctx.fillStyle = "rgba(0,0,0,0.45)";
-              ctx.fillRect(0, canvas.height - 76, canvas.width, 76);
-              ctx.fillStyle = "#FFFFFF";
-              ctx.font = "600 22px Inter, sans-serif";
-              ctx.textAlign = "center";
-              ctx.fillText(captionText.slice(0, 48), canvas.width / 2, canvas.height - 32);
-            }
+            ctx.drawImage(img, panX, panY, w, h);
             if (t < 1) requestAnimationFrame(renderFrame);
             else recorder.stop();
           };
@@ -762,7 +767,7 @@
               <a class="btn-primary" href="${m.videoUrl}" download="verimind-video.webm">⬇ Download Video (.webm)</a>`;
             body.appendChild(card);
           }
-          if (m.editImageData) buildPhotoEditor(m.editImageData, body);
+          if (m.editImageData) buildPhotoEditor(m.editImageData, body, m.editCmd || "");
         } else {
           body.textContent = m.text;
         }
@@ -797,9 +802,9 @@
       const reader = new FileReader();
       if (file.type.startsWith("image/")) {
         reader.onload = ev => {
-          state.attachment = { name: file.name, type: "image", data: String(ev.target.result) };
+          state.attachment = { name: file.name, type: "image", mime: file.type, data: String(ev.target.result) };
           renderAttachment();
-          showToast("Photo attached! Tap Send to open Editor.");
+          showToast("Photo attached! Write what to edit & tap Send.");
         };
         reader.readAsDataURL(file);
       } else if (/\.(xlsx|xls|csv)$/i.test(file.name)) {
@@ -830,7 +835,55 @@
         : "";
     }
 
-    // Free Key-less Backup (Pollinations OpenAI-compatible Text API)
+    // Rewrite Bangla/Banglish/short prompt into exact detailed English image prompt
+    async function enhanceImagePrompt(userPrompt) {
+      const msgs = [
+        {
+          role: "system",
+          content: "Convert the user's request (English, Bangla, or Banglish) into ONE concise, highly accurate English image-generation prompt describing the exact subject, lighting, style, and composition. Output ONLY the English prompt, nothing else."
+        },
+        { role: "user", content: userPrompt }
+      ];
+      let enhanced = null;
+      if (state.apiKey && !state.apiKey.startsWith("AIza") && !state.apiKey.startsWith("AQ.")) {
+        enhanced = await callGroqAutoSwitch(msgs, false);
+      }
+      if (!enhanced) enhanced = await callKeylessBackup(msgs);
+      return (enhanced || userPrompt).replace(/^["']|["']$/g, "").trim();
+    }
+
+    // True Nano Banana-style AI Image Edit (when Gemini Key is set)
+    async function callGeminiImageEdit(base64DataUrl, mimeType, instruction) {
+      if (!state.apiKey || (!state.apiKey.startsWith("AIza") && !state.apiKey.startsWith("AQ."))) return null;
+      const base64Data = base64DataUrl.split(",")[1];
+      const models = ["gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"];
+      for (const model of models) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": state.apiKey },
+            body: JSON.stringify({
+              contents: [{
+                role: "user",
+                parts: [
+                  { text: `Edit this photo exactly as requested while keeping the person's face completely unchanged: ${instruction}` },
+                  { inlineData: { mimeType: mimeType || "image/jpeg", data: base64Data } }
+                ]
+              }],
+              generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
+            })
+          });
+          const data = await res.json();
+          const parts = data?.candidates?.[0]?.content?.parts || [];
+          const imgPart = parts.find(p => p.inlineData?.data);
+          if (res.ok && imgPart) {
+            return `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
+          }
+        } catch {}
+      }
+      return null;
+    }
+
     async function callKeylessBackup(messages) {
       try {
         const res = await fetch("https://text.pollinations.ai/openai", {
@@ -870,7 +923,6 @@
       return null;
     }
 
-    // Multi-Model Groq Auto-Switch (Separate daily limits per model)
     async function callGroqAutoSwitch(messages, enableSearch) {
       const models = [
         { id: "openai/gpt-oss-120b", search: enableSearch },
@@ -878,7 +930,6 @@
         { id: "llama-3.3-70b-versatile", search: false },
         { id: "llama-3.1-8b-instant", search: false }
       ];
-
       for (const m of models) {
         const payload = { model: m.id, temperature: 0.25, messages };
         if (m.search) {
@@ -894,8 +945,6 @@
           const data = await res.json();
           const content = data?.choices?.[0]?.message?.content;
           if (res.ok && content) return cleanOutput(content);
-
-          // If search tool failed on this model, retry same model without search
           if (m.search && res.status !== 429) {
             const res2 = await fetch("https://api.groq.com/openai/v1/chat/completions", {
               method: "POST",
@@ -935,30 +984,43 @@
         if (isFaceChange) {
           chat.messages.push({
             role: "ai",
-            text: "Face change / face swap support kora hoy na. Tobe apni lighting, color, cinematic filter, blur, ba notun scene create/edit korte parben."
+            text: "Face change / face swap support kora hoy na. Baki jekono edit (background, lighting, color, cinematic look) korte parben."
           });
           saveChats(); renderChat();
           return;
         }
+
         if (currentAttach && currentAttach.type === "image") {
-          chat.messages.push({
-            role: "ai",
-            text: "### Photo Editor Ready\nNicher preset ar slider diye lighting, color, contrast, ar blur edit kore download korun:",
-            editImageData: currentAttach.data
-          });
+          const thinking = { role: "ai", text: "Editing your photo..." };
+          chat.messages.push(thinking);
+          renderChat();
+
+          // Try true AI image editing first if Gemini key is set
+          const aiEdited = text ? await callGeminiImageEdit(currentAttach.data, currentAttach.mime, text) : null;
+          if (aiEdited) {
+            thinking.text = "### AI Edited Photo Ready";
+            thinking.imageUrl = aiEdited;
+          } else {
+            thinking.text = "### Photo Editor Ready\nPreset & slider diye fine-tune kore download korun:";
+            thinking.editImageData = currentAttach.data;
+            thinking.editCmd = text;
+          }
           saveChats(); renderChat();
           return;
         }
-        const thinking = { role: "ai", text: state.mode === "studio_vid" ? "Creating animated video..." : "Generating image..." };
+
+        const thinking = { role: "ai", text: state.mode === "studio_vid" ? "Preparing smooth video..." : "Creating exact image..." };
         chat.messages.push(thinking);
         renderChat();
 
+        const enhancedPrompt = await enhanceImagePrompt(text || "cinematic nature landscape");
         const seed = Math.floor(Math.random() * 999999);
-        const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(text || "cinematic landscape")}?width=1024&height=1024&nologo=true&seed=${seed}`;
+        const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(enhancedPrompt)}?model=flux&width=1024&height=1024&nologo=true&seed=${seed}`;
+
         if (state.mode === "studio_vid") {
-          const vidUrl = await createAnimatedVideo(imgUrl, text);
+          const vidUrl = await createAnimatedVideo(imgUrl);
           if (vidUrl) { thinking.text = "### Animated Video Ready"; thinking.videoUrl = vidUrl; }
-          else { thinking.text = "### Video Frame Ready"; thinking.imageUrl = imgUrl; }
+          else { thinking.text = "### Image Ready"; thinking.imageUrl = imgUrl; }
         } else {
           thinking.text = "### Image Created";
           thinking.imageUrl = imgUrl;
@@ -982,7 +1044,6 @@
 ### Example Sentence`
       };
 
-      // Token Saver: send last 8 messages instead of 20 (3x longer daily quota)
       const historySlice = chat.messages.slice(-8);
       const thinking = { role: "ai", text: state.ws === "prism" ? "Searching..." : "Thinking..." };
       chat.messages.push(thinking);
@@ -1004,11 +1065,7 @@
           reply = await callGroqAutoSwitch(stdMessages, state.ws === "prism");
         }
       }
-
-      // Automatic Key-less Backup if all models hit limit or no key set
-      if (!reply) {
-        reply = await callKeylessBackup(stdMessages);
-      }
+      if (!reply) reply = await callKeylessBackup(stdMessages);
 
       thinking.text = reply || "Server busy right now. Please try again in a few seconds.";
       saveChats(); renderChat();

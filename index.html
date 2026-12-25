@@ -348,7 +348,89 @@
       return email ? "vm_api_key_" + email.toLowerCase() : "vm_api_key";
     }
 
-    let initialEmail = localStorage.getItem("vm_user") || "";
+    // Persistent Session Backup (localStorage + IndexedDB + Cookie)
+    const SESSION_COOKIE = "vm_session_email";
+    const IDB_NAME = "VeriMindSessionDB";
+    const IDB_STORE = "sessions";
+
+    function setCookie(name, value, days = 3650) {
+      try {
+        const maxAge = days * 86400;
+        document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAge}; path=/; SameSite=Lax`;
+      } catch {}
+    }
+    function getCookie(name) {
+      try {
+        const match = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+        return match ? decodeURIComponent(match[1]) : "";
+      } catch { return ""; }
+    }
+    function clearCookie(name) {
+      try { document.cookie = `${name}=; max-age=0; path=/; SameSite=Lax`; } catch {}
+    }
+
+    function openSessionDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error("no idb"));
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function idbGet(key) {
+      try {
+        const db = await openSessionDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = () => resolve(req.result || "");
+          req.onerror = () => resolve("");
+        });
+      } catch { return ""; }
+    }
+    async function idbSet(key, val) {
+      try {
+        const db = await openSessionDB();
+        await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(val, key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch {}
+    }
+    async function idbDelete(key) {
+      try {
+        const db = await openSessionDB();
+        await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).delete(key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch {}
+    }
+
+    function persistSession(email, apiKey) {
+      const clean = (email || "").trim().toLowerCase();
+      if (!clean) return;
+      try { localStorage.setItem("vm_user", clean); } catch {}
+      setCookie(SESSION_COOKIE, clean);
+      idbSet("userEmail", clean);
+      if (apiKey) {
+        try {
+          localStorage.setItem(keyStorageName(clean), apiKey);
+          localStorage.setItem("vm_api_key", apiKey);
+        } catch {}
+        idbSet("apiKey_" + clean, apiKey);
+      }
+    }
+
+    let initialEmail = (localStorage.getItem("vm_user") || getCookie(SESSION_COOKIE) || "").trim().toLowerCase();
     let state = {
       ws: "prism",
       mode: "research",
@@ -490,7 +572,8 @@
 
           state.chats = merged;
           state.lastCloudDigest = remoteDigest;
-          localStorage.setItem("vm_chats_" + email, JSON.stringify(merged));
+          try { localStorage.setItem("vm_chats_" + email, JSON.stringify(merged)); } catch {}
+          idbSet("chats_" + email, merged);
 
           if (!state.activeIds[state.ws]) {
             const firstWs = merged.find(c => c.ws === state.ws);
@@ -499,8 +582,7 @@
 
           if (row.api_key && !state.apiKey) {
             state.apiKey = row.api_key;
-            localStorage.setItem(keyStorageName(email), state.apiKey);
-            localStorage.setItem("vm_api_key", state.apiKey);
+            persistSession(email, state.apiKey);
           }
 
           if (mergedDigest !== prevDigest || remoteDigest !== state.lastCloudDigest || showNotice) {
@@ -528,6 +610,7 @@
     }
     function saveChats(syncCloud = true) {
       try { storage().setItem(storageKey(), JSON.stringify(state.chats)); } catch {}
+      if (state.userEmail) idbSet("chats_" + state.userEmail.toLowerCase(), state.chats);
       renderHistory();
       if (syncCloud) pushToCloud(state.chats);
     }
@@ -985,20 +1068,25 @@
       if (Date.now() > state.otpExpiry) { msg.className = "status-err"; msg.textContent = "Code expired."; return; }
       if (entered !== state.generatedOtp) { msg.className = "status-err"; msg.textContent = "Wrong code! Try again."; return; }
       state.userEmail = state.pendingEmail.toLowerCase();
-      localStorage.setItem("vm_user", state.userEmail);
-      const savedForUser = localStorage.getItem(keyStorageName(state.userEmail));
+      const savedForUser = localStorage.getItem(keyStorageName(state.userEmail)) || await idbGet("apiKey_" + state.userEmail);
       if (savedForUser) state.apiKey = savedForUser;
-      else if (state.apiKey) localStorage.setItem(keyStorageName(state.userEmail), state.apiKey);
+      persistSession(state.userEmail, state.apiKey);
       loadChats();
+      const idbChats = await idbGet("chats_" + state.userEmail);
+      if (Array.isArray(idbChats) && idbChats.length) state.chats = mergeChats(state.chats, idbChats);
       await syncFromCloud(false);
       renderChat();
       updateAuthUI();
       showToast("Logged in & cloud synced!");
       closeModal("authModal");
     }
-    function logout() {
+    async function logout() {
+      const prevEmail = state.userEmail;
       state.userEmail = "";
-      localStorage.removeItem("vm_user");
+      try { localStorage.removeItem("vm_user"); } catch {}
+      clearCookie(SESSION_COOKIE);
+      await idbDelete("userEmail");
+      if (prevEmail) await idbDelete("chats_" + prevEmail);
       state.apiKey = localStorage.getItem("vm_api_key") || "";
       loadChats(); renderChat(); updateAuthUI();
       showToast("Logged out (Guest Mode)");
@@ -1008,9 +1096,11 @@
     function saveSettings() {
       state.apiKey = document.getElementById("apiKeyInput").value.trim();
       state.voiceLang = document.getElementById("voiceLang").value;
-      localStorage.setItem(keyStorageName(state.userEmail), state.apiKey);
-      localStorage.setItem("vm_api_key", state.apiKey);
-      localStorage.setItem("vm_voice_lang", state.voiceLang);
+      if (state.userEmail) persistSession(state.userEmail, state.apiKey);
+      try {
+        localStorage.setItem("vm_api_key", state.apiKey);
+        localStorage.setItem("vm_voice_lang", state.voiceLang);
+      } catch {}
       pushToCloud(state.chats);
       closeModal("settingsModal");
       showToast("Settings saved!");
@@ -1022,9 +1112,28 @@
       closeModal("settingsModal"); showToast("Current workspace chats cleared");
     }
 
-    loadChats();
-    setWorkspace("prism");
-    if (state.userEmail) syncFromCloud(false);
+    async function bootApp() {
+      if (!state.userEmail) {
+        const idbEmail = (await idbGet("userEmail") || "").trim().toLowerCase();
+        if (idbEmail) state.userEmail = idbEmail;
+      }
+      if (state.userEmail) {
+        const savedKey = localStorage.getItem(keyStorageName(state.userEmail)) || await idbGet("apiKey_" + state.userEmail);
+        if (savedKey && !state.apiKey) state.apiKey = savedKey;
+        persistSession(state.userEmail, state.apiKey);
+      }
+      loadChats();
+      if (state.userEmail) {
+        const idbChats = await idbGet("chats_" + state.userEmail);
+        if (Array.isArray(idbChats) && idbChats.length) {
+          state.chats = mergeChats(state.chats, idbChats);
+        }
+      }
+      setWorkspace("prism");
+      if (state.userEmail) syncFromCloud(false);
+    }
+
+    bootApp();
     setInterval(() => {
       if (state.userEmail && !document.hidden && !state.isGenerating) {
         syncFromCloud(false);

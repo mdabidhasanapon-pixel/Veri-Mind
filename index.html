@@ -83,7 +83,6 @@
     }
     .q-chip:active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
-    /* ChatGPT-Style Messages */
     .msg { word-wrap: break-word; font-size: 15.5px; line-height: 1.75; }
     .msg.user {
       align-self: flex-end; max-width: 82%;
@@ -262,6 +261,7 @@
         <button class="icon-btn" onclick="closeSidebar()">✕</button>
       </div>
       <button class="btn-primary" onclick="startFreshChat()">+ New Chat</button>
+      <button class="btn-ghost" onclick="syncFromCloud(true)">↻ Sync Cloud</button>
       <div id="guestNotice" style="font-size:11px;color:var(--copper);font-weight:600;"></div>
       <div id="historyList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
@@ -276,6 +276,7 @@
       </div>
       <div id="authLoggedIn" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
         <div class="status-ok" id="loggedEmailText"></div>
+        <button class="btn-primary" onclick="syncFromCloud(true)">Sync Cloud Chats Now</button>
         <button class="btn-danger" onclick="logout()">Log Out</button>
       </div>
       <div id="authLoggedOut" style="display:flex;flex-direction:column;gap:10px;">
@@ -339,6 +340,10 @@
     try { if (window.emailjs) emailjs.init(EMAILJS_PUBLIC); } catch {}
     if (window.marked) marked.setOptions({ gfm: true, breaks: true });
 
+    const SUPABASE_URL = "https://lpftnzwgcxgiieysapti.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_AK9Gv9bFcAc0PVRc__m6IQ_yd8uazgn";
+    const SUPABASE_TABLE = "verimind_accounts";
+
     function keyStorageName(email) {
       return email ? "vm_api_key_" + email.toLowerCase() : "vm_api_key";
     }
@@ -356,7 +361,8 @@
       attachment: null,
       generatedOtp: null,
       otpExpiry: 0,
-      pendingEmail: ""
+      pendingEmail: "",
+      cloudReady: true
     };
 
     const MODES = {
@@ -382,8 +388,85 @@
       translate: "Type English or বাংলা to translate..."
     };
 
+    function supabaseHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_KEY,
+        "Authorization": "Bearer " + SUPABASE_KEY,
+        "Prefer": "resolution=merge-duplicates,return=minimal"
+      };
+    }
+
+    function mergeChats(localList, remoteList) {
+      const map = new Map();
+      (Array.isArray(remoteList) ? remoteList : []).forEach(c => { if (c && c.id) map.set(c.id, c); });
+      (Array.isArray(localList) ? localList : []).forEach(c => { if (c && c.id) map.set(c.id, c); });
+      return Array.from(map.values()).sort((a, b) => {
+        const ta = Number((a.id || "").replace("c_", "")) || 0;
+        const tb = Number((b.id || "").replace("c_", "")) || 0;
+        return tb - ta;
+      });
+    }
+
+    async function pushToCloud(forceChats) {
+      if (!state.userEmail || !state.cloudReady) return;
+      const email = state.userEmail.toLowerCase();
+      const payload = {
+        email,
+        api_key: state.apiKey || "",
+        chats: Array.isArray(forceChats) ? forceChats : state.chats,
+        updated_at: new Date().toISOString()
+      };
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?on_conflict=email`, {
+          method: "POST",
+          headers: supabaseHeaders(),
+          body: JSON.stringify(payload)
+        });
+        if (res.status === 404 || res.status === 401 || res.status === 403) {
+          state.cloudReady = false;
+        }
+      } catch {}
+    }
+
+    async function syncFromCloud(showNotice) {
+      if (!state.userEmail) return;
+      const email = state.userEmail.toLowerCase();
+      try {
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?email=eq.${encodeURIComponent(email)}&select=email,api_key,chats`,
+          { headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY } }
+        );
+        if (!res.ok) {
+          if (res.status === 404 || res.status === 401 || res.status === 403) state.cloudReady = false;
+          if (showNotice) showToast("Cloud table check failed");
+          return;
+        }
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          const row = rows[0];
+          const merged = mergeChats(state.chats, row.chats);
+          state.chats = merged;
+          localStorage.setItem("vm_chats_" + email, JSON.stringify(merged));
+          if (row.api_key && !state.apiKey) {
+            state.apiKey = row.api_key;
+            localStorage.setItem(keyStorageName(email), state.apiKey);
+            localStorage.setItem("vm_api_key", state.apiKey);
+          }
+          renderHistory();
+          renderChat();
+          if (showNotice) showToast("Cloud chats synced!");
+        } else {
+          await pushToCloud(state.chats);
+          if (showNotice) showToast("Account ready in cloud!");
+        }
+      } catch {
+        if (showNotice) showToast("Offline: showing local chats");
+      }
+    }
+
     function storage() { return state.userEmail ? localStorage : sessionStorage; }
-    function storageKey() { return state.userEmail ? "vm_chats_" + state.userEmail : "vm_guest_chats"; }
+    function storageKey() { return state.userEmail ? "vm_chats_" + state.userEmail.toLowerCase() : "vm_guest_chats"; }
 
     function loadChats() {
       try { state.chats = JSON.parse(storage().getItem(storageKey()) || "[]"); }
@@ -393,6 +476,7 @@
     function saveChats() {
       try { storage().setItem(storageKey(), JSON.stringify(state.chats)); } catch {}
       renderHistory();
+      pushToCloud(state.chats);
     }
 
     function escapeHtml(s) {
@@ -502,7 +586,7 @@
       };
       document.getElementById("historyTitle").textContent = labels[state.ws];
       const notice = document.getElementById("guestNotice");
-      notice.textContent = state.userEmail ? "✓ Saved to: " + state.userEmail : "Guest Mode: Closing tab deletes chats.";
+      notice.textContent = state.userEmail ? "☁ Cloud synced: " + state.userEmail : "Guest Mode: Closing tab deletes chats.";
       const list = document.getElementById("historyList");
       list.innerHTML = "";
       const wsChats = state.chats.filter(c => c.ws === state.ws);
@@ -527,7 +611,7 @@
             <h2>${state.lang === "en" ? "VeriMind Prism" : "ভেরিমাইন্ড প্রিজম"}</h2>
             <ul class="starter-list">
               <li>• <strong>Ki dorkar:</strong> Jekono proshno, live news, ba verified video/app link chaile likhe pathan.</li>
-              <li>• <strong>Auto-Backup:</strong> Ek model limit sesh hole automatic next model-e switch hobe.</li>
+              <li>• <strong>Cloud Sync:</strong> Email OTP login korle PC ar mobile-e chat sync thakbe.</li>
             </ul>
             <div class="quick-chips">
               <button class="q-chip" onclick="useStarter('Ajker latest news ki? Full details dao')">📰 Ajker latest news</button>
@@ -838,18 +922,21 @@
         msg.className = "status-err"; msg.textContent = "Failed to send OTP.";
       }
     }
-    function verifyOTP() {
+    async function verifyOTP() {
       const entered = document.getElementById("otpInput").value.trim();
       const msg = document.getElementById("authMsg");
       if (Date.now() > state.otpExpiry) { msg.className = "status-err"; msg.textContent = "Code expired."; return; }
       if (entered !== state.generatedOtp) { msg.className = "status-err"; msg.textContent = "Wrong code! Try again."; return; }
-      state.userEmail = state.pendingEmail;
+      state.userEmail = state.pendingEmail.toLowerCase();
       localStorage.setItem("vm_user", state.userEmail);
       const savedForUser = localStorage.getItem(keyStorageName(state.userEmail));
       if (savedForUser) state.apiKey = savedForUser;
       else if (state.apiKey) localStorage.setItem(keyStorageName(state.userEmail), state.apiKey);
-      loadChats(); renderChat(); updateAuthUI();
-      showToast("Logged in & key synced!");
+      loadChats();
+      await syncFromCloud(false);
+      renderChat();
+      updateAuthUI();
+      showToast("Logged in & cloud synced!");
       closeModal("authModal");
     }
     function logout() {
@@ -867,6 +954,7 @@
       localStorage.setItem(keyStorageName(state.userEmail), state.apiKey);
       localStorage.setItem("vm_api_key", state.apiKey);
       localStorage.setItem("vm_voice_lang", state.voiceLang);
+      pushToCloud(state.chats);
       closeModal("settingsModal");
       showToast("Settings saved!");
     }
@@ -877,7 +965,9 @@
       closeModal("settingsModal"); showToast("Current workspace chats cleared");
     }
 
-    loadChats(); setWorkspace("prism");
+    loadChats();
+    setWorkspace("prism");
+    if (state.userEmail) syncFromCloud(false);
   </script>
 </body>
 </html>

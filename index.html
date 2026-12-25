@@ -8,31 +8,24 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
     :root {
       --bg: #FFFFFF;
       --surface: #FFFFFF;
       --surface-2: #F3F4F6;
       --border: #E5E7EB;
-      --text: #111827;
+      --text: #0D0D0D;
       --muted: #6B7280;
       --accent: #0D7A6F;
       --accent-soft: #E5F3F1;
       --copper: #C86D3B;
       --danger: #C23B3B;
     }
-    body[data-ws="excel"] {
-      --accent: #1B7A43;
-      --accent-soft: #E6F5EC;
-    }
-    body[data-ws="translate"] {
-      --accent: #2563EB;
-      --accent-soft: #E8F0FE;
-    }
-    body[data-ws="studio"] {
-      --accent: #7C3AED;
-      --accent-soft: #F3E8FF;
-    }
+    body[data-ws="excel"] { --accent: #1B7A43; --accent-soft: #E6F5EC; }
+    body[data-ws="translate"] { --accent: #2563EB; --accent-soft: #E8F0FE; }
+    body[data-ws="studio"] { --accent: #7C3AED; --accent-soft: #F3E8FF; }
+
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
       font-family: 'Inter', 'Noto Sans Bengali', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -68,7 +61,7 @@
     }
     .ws-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-    main { flex: 1; overflow-y: auto; padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 18px; }
+    main { flex: 1; overflow-y: auto; padding: 16px 16px 28px; display: flex; flex-direction: column; gap: 20px; }
 
     .starter-card {
       margin: auto; width: 100%; max-width: 420px; background: var(--surface);
@@ -92,43 +85,71 @@
     }
     .q-chip:active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
-    /* Clean Messages */
-    .msg { word-wrap: break-word; font-size: 15.5px; line-height: 1.78; letter-spacing: 0.01em; }
+    /* ChatGPT-Style Messages */
+    .msg { word-wrap: break-word; font-size: 15.5px; line-height: 1.75; }
     .msg.user {
       align-self: flex-end; max-width: 82%;
-      background: #F3F4F6; color: var(--text);
-      padding: 11px 16px; border-radius: 20px; border-bottom-right-radius: 6px;
+      background: #F4F4F4; color: var(--text);
+      padding: 11px 16px; border-radius: 22px; border-bottom-right-radius: 6px;
       white-space: pre-wrap;
     }
     .msg.ai {
       align-self: stretch; width: 100%; max-width: 100%;
       background: transparent; color: var(--text);
-      padding: 2px 2px;
+      padding: 0 2px;
     }
-    .ai-body p { margin-bottom: 12px; font-weight: 400; }
+    .ai-body p { margin-bottom: 14px; font-weight: 400; }
     .ai-body p:last-child { margin-bottom: 0; }
     .ai-body strong { font-weight: 600; color: #000000; }
-    .ai-body h2, .ai-body h3 {
-      font-size: 17px; font-weight: 700; margin: 18px 0 8px; color: #000000; line-height: 1.4;
+    .ai-body h1, .ai-body h2, .ai-body h3, .ai-body h4 {
+      font-size: 16.5px; font-weight: 700; margin: 20px 0 10px; color: #000000; line-height: 1.4;
     }
-    .ai-body h2:first-child, .ai-body h3:first-child { margin-top: 0; }
+    .ai-body h1:first-child, .ai-body h2:first-child, .ai-body h3:first-child { margin-top: 0; }
     .ai-body ol, .ai-body ul {
       margin: 6px 0 14px 20px; display: flex; flex-direction: column; gap: 8px;
     }
     .ai-body li { padding-left: 4px; }
-    .ai-body a {
-      color: var(--accent); text-decoration: underline dotted; text-underline-offset: 4px; font-weight: 600;
+    .ai-body hr {
+      border: none; border-top: 1px solid #E5E7EB; margin: 18px 0;
     }
+    /* ChatGPT-Style Pill Source Links */
+    .ai-body a {
+      display: inline-block;
+      background: #F3F4F6; color: #374151;
+      border-radius: 999px; padding: 1px 9px; margin: 0 2px;
+      font-size: 12.5px; font-weight: 500; text-decoration: none;
+      line-height: 1.5; vertical-align: middle;
+    }
+    .ai-body a:active { background: #E5E7EB; }
+
+    /* ChatGPT-Style Clean Tables */
+    .table-wrap {
+      width: 100%; overflow-x: auto; margin: 14px 0 18px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .ai-body table {
+      width: 100%; border-collapse: collapse; font-size: 14.5px; text-align: left;
+    }
+    .ai-body th {
+      font-weight: 600; color: #000000; padding: 10px 8px 10px 0;
+      border-bottom: 1.5px solid #E5E7EB; white-space: nowrap;
+    }
+    .ai-body td {
+      padding: 12px 8px 12px 0; border-bottom: 1px solid #F0F0F0;
+      color: #1F2937; vertical-align: top;
+    }
+    .ai-body tr:last-child td { border-bottom: none; }
+
     .ai-body code {
       background: var(--surface-2); padding: 2px 6px; border-radius: 6px; font-size: 13.5px;
     }
     .ai-body pre {
-      background: #1F2937; color: #F9FAFB; padding: 12px; border-radius: 10px;
-      overflow-x: auto; margin: 10px 0; font-size: 13px; line-height: 1.5;
+      background: #1F2937; color: #F9FAFB; padding: 12px; border-radius: 12px;
+      overflow-x: auto; margin: 12px 0; font-size: 13px; line-height: 1.5;
     }
     .ai-body pre code { background: none; padding: 0; color: inherit; }
 
-    /* Media Cards (Generated Image / Video / Photo Editor) */
+    /* Media Cards */
     .media-card {
       margin-top: 10px; background: var(--surface); border: 1px solid var(--border);
       border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
@@ -145,12 +166,9 @@
       background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
       border-radius: 8px; padding: 5px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
     }
-    .preset-btn:active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
     .msg-actions { display: flex; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
-    .msg-actions button {
-      background: none; border: none; color: inherit; cursor: pointer; font-weight: 600;
-    }
+    .msg-actions button { background: none; border: none; color: inherit; cursor: pointer; font-weight: 600; }
     .msg.user .msg-actions { justify-content: flex-end; margin-top: 4px; }
 
     .composer-wrap {
@@ -167,15 +185,19 @@
       background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent);
       border-radius: 8px; padding: 3px 8px; font-size: 11px; font-weight: 600; display: flex; align-items: center; gap: 6px;
     }
-    .composer { display: flex; align-items: flex-end; gap: 6px; }
-    .composer textarea {
-      flex: 1; background: var(--surface-2); border: 1px solid var(--border); border-radius: 22px;
-      padding: 10px 14px; font-size: 14.5px; resize: none; max-height: 160px; color: var(--text); outline: none;
+    .composer {
+      display: flex; align-items: flex-end; gap: 6px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 26px;
+      padding: 6px 8px;
     }
-    .composer textarea:focus { border-color: var(--accent); background: #fff; }
+    .composer textarea {
+      flex: 1; background: transparent; border: none; padding: 8px 6px;
+      font-size: 15px; resize: none; max-height: 150px; color: var(--text); outline: none;
+    }
+    .composer .icon-btn { background: transparent; border: none; padding: 8px; font-size: 16px; }
     .send-btn {
-      background: var(--accent); color: #fff; border: none; border-radius: 20px;
-      padding: 10px 16px; font-size: 13px; font-weight: 700; cursor: pointer;
+      background: var(--accent); color: #fff; border: none; border-radius: 999px;
+      padding: 9px 15px; font-size: 13px; font-weight: 700; cursor: pointer;
     }
 
     .overlay {
@@ -257,9 +279,9 @@
     <div class="attach-preview" id="attachPreview"></div>
     <div class="composer">
       <input type="file" id="fileInput" class="hidden" onchange="handleFile(event)" />
-      <button class="icon-btn" onclick="document.getElementById('fileInput').click()" title="Attach Photo/Excel/CSV/Text">📎</button>
-      <button class="icon-btn" onclick="startVoice()" title="Voice Input">🎙</button>
+      <button class="icon-btn" onclick="document.getElementById('fileInput').click()" title="Attach">＋</button>
       <textarea id="promptInput" rows="1" placeholder="Ask anything..."></textarea>
+      <button class="icon-btn" onclick="startVoice()" title="Voice">🎙</button>
       <button class="send-btn" onclick="sendMessage()">Send</button>
     </div>
   </div>
@@ -347,6 +369,7 @@
     const EMAILJS_TEMPLATE = "template_bbtif9f";
     const EMAILJS_PUBLIC = "1H5T_ZDhaJXLBE5TU";
     try { if (window.emailjs) emailjs.init(EMAILJS_PUBLIC); } catch {}
+    if (window.marked) marked.setOptions({ gfm: true, breaks: true });
 
     function keyStorageName(email) {
       return email ? "vm_api_key_" + email.toLowerCase() : "vm_api_key";
@@ -391,10 +414,10 @@
     };
 
     const PLACEHOLDERS = {
-      prism: "Ask anything or request verified video/web links...",
-      excel: "Paste numbers/data, ask a formula, or attach .xlsx/.csv...",
-      translate: "Type English or বাংলা word/sentence to translate...",
-      studio: "Describe image/video, or attach a photo (📎) to edit..."
+      prism: "Ask anything...",
+      excel: "Paste data, ask formula, or attach .xlsx/.csv...",
+      translate: "Type English or বাংলা to translate...",
+      studio: "Describe image/video, or attach a photo to edit..."
     };
 
     function storage() { return state.userEmail ? localStorage : sessionStorage; }
@@ -406,11 +429,7 @@
       state.activeIds = { prism: null, excel: null, translate: null, studio: null };
     }
     function saveChats() {
-      try {
-        storage().setItem(storageKey(), JSON.stringify(state.chats));
-      } catch {
-        // Avoid quota errors if large dataURLs exist
-      }
+      try { storage().setItem(storageKey(), JSON.stringify(state.chats)); } catch {}
       renderHistory();
     }
 
@@ -427,59 +446,18 @@
         .trim();
     }
 
-    function inlineFormat(s) {
-      return escapeHtml(s)
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1 ↗</a>')
-        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-        .replace(/`([^`]+)`/g, "<code>$1</code>");
-    }
-
+    // Full GFM Markdown Renderer (Clean ChatGPT Tables, HR, Lists, Pill Links)
     function formatMsg(raw) {
-      const codeBlocks = [];
-      let text = cleanOutput(raw).replace(/```[\w]*\n?([\s\S]*?)```/g, (_, code) => {
-        codeBlocks.push(`<pre><code>${escapeHtml(code.trim())}</code></pre>`);
-        return `@@CODEBLOCK_${codeBlocks.length - 1}@@`;
-      });
-
-      const lines = text.split("\n");
-      let html = "", inUl = false, inOl = false;
-
-      const closeLists = () => {
-        if (inUl) { html += "</ul>"; inUl = false; }
-        if (inOl) { html += "</ol>"; inOl = false; }
-      };
-
-      for (const line of lines) {
-        const t = line.trim();
-        if (!t) { closeLists(); continue; }
-
-        if (/^@@CODEBLOCK_(\d+)@@$/.test(t)) {
-          closeLists();
-          html += codeBlocks[Number(t.match(/\d+/)[0])];
-          continue;
-        }
-        if (/^#{1,3}\s+/.test(t)) {
-          closeLists();
-          html += `<h3>${inlineFormat(t.replace(/^#{1,3}\s+/, ""))}</h3>`;
-          continue;
-        }
-        if (/^\d+\.\s+/.test(t)) {
-          if (inUl) { html += "</ul>"; inUl = false; }
-          if (!inOl) { html += "<ol>"; inOl = true; }
-          html += `<li>${inlineFormat(t.replace(/^\d+\.\s+/, ""))}</li>`;
-          continue;
-        }
-        if (/^[-*•]\s+/.test(t)) {
-          if (inOl) { html += "</ol>"; inOl = false; }
-          if (!inUl) { html += "<ul>"; inUl = true; }
-          html += `<li>${inlineFormat(t.replace(/^[-*•]\s+/, ""))}</li>`;
-          continue;
-        }
-        closeLists();
-        html += `<p>${inlineFormat(t)}</p>`;
+      const cleaned = cleanOutput(raw);
+      if (window.marked) {
+        let html = marked.parse(cleaned);
+        // Make all links open in new tab/app
+        html = html.replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ');
+        // Wrap tables for smooth mobile scroll
+        html = html.replace(/<table>/g, '<div class="table-wrap"><table>').replace(/<\/table>/g, '</table></div>');
+        return html;
       }
-      closeLists();
-      return html;
+      return `<p>${escapeHtml(cleaned).replace(/\n/g, "<br>")}</p>`;
     }
 
     function showToast(msg) {
@@ -606,7 +584,7 @@
             <span class="starter-badge">📊 EXCEL POWER LAB</span>
             <h2>${state.lang === "en" ? "Excel Power Lab" : "এক্সেল পাওয়ার ল্যাব"}</h2>
             <ul class="starter-list">
-              <li>• <strong>Ki dorkar:</strong> Niche 📎 diye <strong>.xlsx / .csv</strong> file upload korun, othoba shonkha/table paste korun.</li>
+              <li>• <strong>Ki dorkar:</strong> Niche ＋ diye <strong>.xlsx / .csv</strong> file upload korun, othoba shonkha/table paste korun.</li>
               <li>• <strong>Ki paben:</strong> Exact total, average, duplicate check, ar ready Excel formula.</li>
             </ul>
             <button class="btn-primary" onclick="document.getElementById('fileInput').click()">📎 Upload Excel / CSV File</button>
@@ -637,7 +615,7 @@
           <h2>${state.lang === "en" ? "VeriMind Studio" : "ভেরিমাইন্ড স্টুডিও"}</h2>
           <ul class="starter-list">
             <li>• <strong>Create Image:</strong> Jekono scene/design likhe pathan — AI pic baniye dibe.</li>
-            <li>• <strong>Edit Photo (No Face Change):</strong> 📎 diye pic upload korun — lighting, color, cinematic filter, blur edit kore download korun.</li>
+            <li>• <strong>Edit Photo (No Face Change):</strong> ＋ diye pic upload korun — lighting, color, cinematic filter, blur edit kore download korun.</li>
             <li>• <strong>Video Lab:</strong> Animated video clip create & download korun.</li>
           </ul>
           <button class="btn-primary" onclick="state.mode='studio_edit';renderModes();document.getElementById('fileInput').click()">📎 Upload Photo to Edit</button>
@@ -651,24 +629,20 @@
     function buildPhotoEditor(dataUrl, container) {
       const card = document.createElement("div");
       card.className = "media-card";
-
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d");
       const img = new Image();
       img.crossOrigin = "anonymous";
-
       const filters = { b: 100, c: 100, s: 100, blur: 0, sepia: 0, gray: 0 };
 
       const draw = () => {
         if (!img.naturalWidth) return;
-        const maxW = 900;
-        const scale = Math.min(1, maxW / img.naturalWidth);
+        const scale = Math.min(1, 900 / img.naturalWidth);
         canvas.width = Math.round(img.naturalWidth * scale);
         canvas.height = Math.round(img.naturalHeight * scale);
         ctx.filter = `brightness(${filters.b}%) contrast(${filters.c}%) saturate(${filters.s}%) blur(${filters.blur}px) sepia(${filters.sepia}%) grayscale(${filters.gray}%)`;
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       };
-
       img.onload = draw;
       img.src = dataUrl;
       card.appendChild(canvas);
@@ -682,10 +656,8 @@
         { name: "Vintage", v: { b:102, c:95, s:85, blur:0, sepia:45, gray:0 } },
         { name: "B&W", v: { b:102, c:118, s:0, blur:0, sepia:0, gray:100 } }
       ];
-
       const controls = document.createElement("div");
       controls.className = "editor-controls";
-
       const sliderDefs = [
         { key: "b", label: "Brightness", min: 50, max: 160 },
         { key: "c", label: "Contrast", min: 50, max: 160 },
@@ -704,7 +676,6 @@
         row.appendChild(inp);
         controls.appendChild(row);
       });
-
       presetList.forEach(p => {
         const btn = document.createElement("button");
         btn.className = "preset-btn";
@@ -716,7 +687,6 @@
         };
         presets.appendChild(btn);
       });
-
       const dlBtn = document.createElement("button");
       dlBtn.className = "btn-primary";
       dlBtn.textContent = "⬇ Download Edited Photo";
@@ -727,7 +697,6 @@
         a.click();
         showToast("Edited photo downloaded!");
       };
-
       card.appendChild(presets);
       card.appendChild(controls);
       card.appendChild(dlBtn);
@@ -749,22 +718,15 @@
           catch { resolve(null); return; }
           const chunks = [];
           recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-          recorder.onstop = () => {
-            const blob = new Blob(chunks, { type: "video/webm" });
-            resolve(URL.createObjectURL(blob));
-          };
+          recorder.onstop = () => resolve(URL.createObjectURL(new Blob(chunks, { type: "video/webm" })));
           recorder.start();
-          const duration = 4500;
-          const start = performance.now();
+          const duration = 4500, start = performance.now();
           const renderFrame = (now) => {
             const t = Math.min(1, (now - start) / duration);
             const zoom = 1 + t * 0.14;
-            const w = canvas.width * zoom;
-            const h = canvas.height * zoom;
-            const x = (canvas.width - w) / 2;
-            const y = (canvas.height - h) / 2;
+            const w = canvas.width * zoom, h = canvas.height * zoom;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, x, y, w, h);
+            ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
             if (captionText) {
               ctx.fillStyle = "rgba(0,0,0,0.45)";
               ctx.fillRect(0, canvas.height - 76, canvas.width, 76);
@@ -815,9 +777,7 @@
               <a class="btn-primary" href="${m.videoUrl}" download="verimind-video.webm">⬇ Download Video (.webm)</a>`;
             body.appendChild(card);
           }
-          if (m.editImageData) {
-            buildPhotoEditor(m.editImageData, body);
-          }
+          if (m.editImageData) buildPhotoEditor(m.editImageData, body);
         } else {
           body.textContent = m.text;
         }
@@ -864,7 +824,7 @@
             const ws = wb.Sheets[wb.SheetNames[0]];
             state.attachment = { name: file.name, type: "text", data: XLSX.utils.sheet_to_csv(ws) };
             renderAttachment();
-            showToast("File attached! Tap Send or type instruction.");
+            showToast("File attached!");
           } catch { showToast("Could not read spreadsheet"); }
         };
         reader.readAsArrayBuffer(file);
@@ -907,19 +867,13 @@
           const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
           if (res.ok && text.trim()) return cleanOutput(text);
           lastErr = data?.error?.message || res.status;
-        } catch (e) {
-          lastErr = e.message;
-        }
+        } catch (e) { lastErr = e.message; }
       }
       return "Error: " + lastErr;
     }
 
     async function callGroq(messages, enableSearch) {
-      const payload = {
-        model: "openai/gpt-oss-120b",
-        temperature: 0.25,
-        messages
-      };
+      const payload = { model: "openai/gpt-oss-120b", temperature: 0.25, messages };
       if (enableSearch) {
         payload.tools = [{ type: "browser_search" }];
         payload.tool_choice = "auto";
@@ -927,10 +881,7 @@
       try {
         const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + state.apiKey
-          },
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + state.apiKey },
           body: JSON.stringify(payload)
         });
         const data = await res.json();
@@ -938,9 +889,7 @@
         if (res.ok && content) return cleanOutput(content);
         if (enableSearch) return await callGroq(messages, false);
         return "Error: " + (data?.error?.message || res.status);
-      } catch (e) {
-        return "Network error: " + e.message;
-      }
+      } catch (e) { return "Network error: " + e.message; }
     }
 
     async function sendMessage() {
@@ -963,7 +912,6 @@
       input.value = ""; state.attachment = null; renderAttachment();
       saveChats(); renderChat();
 
-      // STUDIO WORKSPACE (Image Create / Face-Safe Photo Editor / Animated Video)
       if (state.ws === "studio") {
         if (isFaceChange) {
           chat.messages.push({
@@ -973,33 +921,25 @@
           saveChats(); renderChat();
           return;
         }
-
         if (currentAttach && currentAttach.type === "image") {
           chat.messages.push({
             role: "ai",
-            text: "### Photo Editor Ready\nNicher preset ar slider diye lighting, color, contrast, ar blur edit kore download korun (face unchanged thakbe):",
+            text: "### Photo Editor Ready\nNicher preset ar slider diye lighting, color, contrast, ar blur edit kore download korun:",
             editImageData: currentAttach.data
           });
           saveChats(); renderChat();
           return;
         }
-
         const thinking = { role: "ai", text: state.mode === "studio_vid" ? "Creating animated video..." : "Generating image..." };
         chat.messages.push(thinking);
         renderChat();
 
         const seed = Math.floor(Math.random() * 999999);
         const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(text || "cinematic landscape")}?width=1024&height=1024&nologo=true&seed=${seed}`;
-
         if (state.mode === "studio_vid") {
           const vidUrl = await createAnimatedVideo(imgUrl, text);
-          if (vidUrl) {
-            thinking.text = "### Animated Video Ready";
-            thinking.videoUrl = vidUrl;
-          } else {
-            thinking.text = "### Video Frame Ready\nBrowser video recorder support na koray HD image frame dewa holo:";
-            thinking.imageUrl = imgUrl;
-          }
+          if (vidUrl) { thinking.text = "### Animated Video Ready"; thinking.videoUrl = vidUrl; }
+          else { thinking.text = "### Video Frame Ready"; thinking.imageUrl = imgUrl; }
         } else {
           thinking.text = "### Image Created";
           thinking.imageUrl = imgUrl;
@@ -1019,9 +959,9 @@
       });
 
       const sysPrompts = {
-        prism: `You are VeriMind Prism (Mode: ${state.mode}). Today's exact date is ${todayStr}. Always use live web search to fetch the very latest information and news. Give complete, thorough, full-detail answers. When the user asks for a video, song, app, or website link, ALWAYS use live search to provide REAL, VERIFIED direct URLs (such as https://www.youtube.com/watch?v=... or official app/site URLs) formatted as [Title](https://...) so tapping opens directly in the app. NEVER invent or guess a URL. Format cleanly with ### Headings, numbered steps, and bullet points. NEVER output raw citation markers like 【...】 or †L. Match the user's language (Bangla, English, or Banglish).`,
-        excel: `You are VeriMind Excel Power Lab (Mode: ${state.mode}). Format answers cleanly with ### Headings, numbered steps, exact step-by-step calculations, and ready-to-use Excel formulas in inline code.`,
-        translate: `You are VeriMind Translator Lab (Style: ${state.mode}). Translate accurately between English and Bangla using clean headings and lists:
+        prism: `You are VeriMind Prism (Mode: ${state.mode}). Today's exact date is ${todayStr}. Always use live web search for latest news, salaries, prices, facts, and real links. Write in a super clean, natural ChatGPT style: start with a clear direct answer, use neat 2-column Markdown tables when showing structured comparisons/ranges, use concise bullet points and bold headings, and attach verified real source links as short markdown links like [SiteName](https://...). NEVER output raw citation codes like 【...】 or †L. Match the user's language (Bangla, English, or Banglish).`,
+        excel: `You are VeriMind Excel Power Lab (Mode: ${state.mode}). Write cleanly with Markdown tables, exact calculations, and ready-to-use Excel formulas.`,
+        translate: `You are VeriMind Translator Lab (Style: ${state.mode}). Translate accurately between English and Bangla using clean headings:
 ### Translation
 ### Pronunciation
 ### Synonyms (সমার্থক শব্দ)
@@ -1030,7 +970,7 @@
       };
 
       const historySlice = chat.messages.slice(-20);
-      const thinking = { role: "ai", text: state.ws === "prism" ? "Searching latest info..." : "Thinking..." };
+      const thinking = { role: "ai", text: state.ws === "prism" ? "Searching..." : "Thinking..." };
       chat.messages.push(thinking);
       renderChat();
 
@@ -1053,7 +993,7 @@
       saveChats(); renderChat();
     }
 
-    // Voice-to-Text (Review before send)
+    // Voice-to-Text
     let recognition = null, voiceBuffer = "";
     function startVoice() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1122,11 +1062,8 @@
       state.userEmail = state.pendingEmail;
       localStorage.setItem("vm_user", state.userEmail);
       const savedForUser = localStorage.getItem(keyStorageName(state.userEmail));
-      if (savedForUser) {
-        state.apiKey = savedForUser;
-      } else if (state.apiKey) {
-        localStorage.setItem(keyStorageName(state.userEmail), state.apiKey);
-      }
+      if (savedForUser) state.apiKey = savedForUser;
+      else if (state.apiKey) localStorage.setItem(keyStorageName(state.userEmail), state.apiKey);
       loadChats(); renderChat(); updateAuthUI();
       showToast("Logged in & key synced!");
       closeModal("authModal");

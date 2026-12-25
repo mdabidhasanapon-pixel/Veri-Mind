@@ -233,9 +233,9 @@
         <button class="icon-btn" onclick="closeModal('settingsModal')">✕</button>
       </div>
       <div class="field">
-        <label>Free Groq API Key (gsk_...) or Gemini Key</label>
-        <input type="password" id="apiKeyInput" placeholder="gsk_..." />
-        <span class="hint">Ekbar save korlei browser-e auto save thakbe. Email login korle account-er satheo bind thakbe.</span>
+        <label>Gemini API Key (AQ... / AIza...) — Live Google Search Ready</label>
+        <input type="password" id="apiKeyInput" placeholder="AQ... or AIza..." />
+        <span class="hint">Free key: <b>aistudio.google.com/apikey</b>. Ekbar save korlei browser-e auto save thakbe.</span>
       </div>
       <div class="field">
         <label>Voice Language</label>
@@ -375,14 +375,10 @@
       const id = "c_" + Date.now();
       state.chats.unshift({ id, title: "New " + state.ws + " chat", ws: state.ws, messages: [] });
       state.activeId = id;
-      saveChats();
-      renderChat();
-      closeSidebar();
+      saveChats(); renderChat(); closeSidebar();
     }
 
-    function getActiveChat() {
-      return state.chats.find(c => c.id === state.activeId) || null;
-    }
+    function getActiveChat() { return state.chats.find(c => c.id === state.activeId) || null; }
 
     function renderHistory() {
       const notice = document.getElementById("guestNotice");
@@ -408,7 +404,7 @@
           translate: state.lang === "en" ? "Translator Lab" : "অনুবাদ ল্যাব"
         };
         const descs = {
-          prism: "Deep, accurate answers with full conversation memory.",
+          prism: "Deep, accurate answers with Live Google Search & full memory.",
           excel: "Upload .xlsx/.csv for exact calculations, audits & formulas.",
           translate: "Translate EN ⇄ বাংলা with auto synonyms & antonyms."
         };
@@ -476,8 +472,39 @@
         : "";
     }
 
+    async function callGeminiWithSearch(systemPrompt, historySlice) {
+      const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+      let lastErr = "No response received.";
+      for (const model of models) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": state.apiKey
+            },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: historySlice.map(m => ({
+                role: m.role === "user" ? "user" : "model",
+                parts: [{ text: m.apiText || m.text }]
+              })),
+              tools: [{ google_search: {} }],
+              generationConfig: { temperature: 0.25 }
+            })
+          });
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+          if (res.ok && text.trim()) return text.trim();
+          lastErr = `${model}: ${data?.error?.message || res.status}`;
+        } catch (e) {
+          lastErr = `${model}: ${e.message}`;
+        }
+      }
+      return "Gemini error: " + lastErr;
+    }
+
     async function callGroq(messages) {
-      const model = "openai/gpt-oss-120b";
       try {
         const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
@@ -485,7 +512,7 @@
             "Content-Type": "application/json",
             "Authorization": "Bearer " + state.apiKey
           },
-          body: JSON.stringify({ model, temperature: 0.25, messages })
+          body: JSON.stringify({ model: "openai/gpt-oss-120b", temperature: 0.25, messages })
         });
         const data = await res.json();
         const content = data?.choices?.[0]?.message?.content;
@@ -501,7 +528,7 @@
       const text = input.value.trim();
       if (!text && !state.attachment) return;
       if (!state.apiKey) {
-        showToast("Add your free Groq API key in Settings");
+        showToast("Add your free Gemini API key in Settings");
         openModal("settingsModal");
         return;
       }
@@ -517,7 +544,7 @@
       saveChats(); renderChat();
 
       const sysPrompts = {
-        prism: `You are VeriMind AI (Mode: ${state.mode}). Understand context deeply in English, Bangla, and Banglish. Give accurate, verified, clear answers without guessing facts.`,
+        prism: `You are VeriMind AI (Mode: ${state.mode}). Always use Google Search for recent or factual queries so your answers are 100% up-to-date. Understand English, Bangla, and Banglish naturally.`,
         excel: `You are VeriMind Excel Power Lab (Mode: ${state.mode}). Perform exact step-by-step calculations, check duplicates/blanks, and give ready-to-use Excel formulas.`,
         translate: `You are VeriMind Translator Lab (Style: ${state.mode}). Translate accurately between English and Bangla. Always provide:
 1) **Translation**
@@ -528,26 +555,13 @@
       };
 
       const historySlice = chat.messages.slice(-20);
-      const thinking = { role: "ai", text: "Thinking..." };
+      const thinking = { role: "ai", text: "Searching & thinking..." };
       chat.messages.push(thinking);
       renderChat();
 
       try {
-        if (state.apiKey.startsWith("AIza")) {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: sysPrompts[state.ws] }] },
-              contents: historySlice.map(m => ({
-                role: m.role === "user" ? "user" : "model",
-                parts: [{ text: m.apiText || m.text }]
-              })),
-              generationConfig: { temperature: 0.25 }
-            })
-          });
-          const data = await res.json();
-          thinking.text = data?.candidates?.[0]?.content?.parts?.[0]?.text || data?.error?.message || "No response received.";
+        if (state.apiKey.startsWith("AIza") || state.apiKey.startsWith("AQ.")) {
+          thinking.text = await callGeminiWithSearch(sysPrompts[state.ws], historySlice);
         } else {
           const groqMessages = [
             { role: "system", content: sysPrompts[state.ws] },

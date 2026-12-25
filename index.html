@@ -8,6 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
     :root {
@@ -104,7 +105,7 @@
     }
     .ai-body h1:first-child, .ai-body h2:first-child, .ai-body h3:first-child { margin-top: 0; }
     .ai-body ol, .ai-body ul {
-      margin: 6px 0 14px 20px; display: flex; flex-direction: column; gap: 8px;
+      margin: 6px 0 14px 20px; display: flex; flex-direction: column; gap: 6px;
     }
     .ai-body ol > li, .ai-body ul > li { padding-left: 4px; margin-bottom: 4px; }
     .ai-body hr { border: none; border-top: 1px solid #E5E7EB; margin: 18px 0; }
@@ -136,9 +137,13 @@
     }
     .ai-body pre code { background: none; padding: 0; color: inherit; }
 
-    .msg-actions { display: flex; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
-    .msg-actions button { background: none; border: none; color: inherit; cursor: pointer; font-weight: 600; }
+    .msg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+    .msg-actions button {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 3px 8px; cursor: pointer; font-weight: 600; font-size: 11.5px;
+    }
     .msg.user .msg-actions { justify-content: flex-end; margin-top: 4px; }
+    .msg.user .msg-actions button { background: none; border: none; color: var(--muted); padding: 0; }
 
     .composer-wrap {
       background: var(--surface); border-top: 1px solid var(--border); padding: 8px 12px 12px; flex-shrink: 0;
@@ -483,7 +488,6 @@
 
     function mergeChats(localList, remoteList) {
       const map = new Map();
-
       function upsert(chat) {
         if (!chat || !chat.id) return;
         const prev = map.get(chat.id);
@@ -494,17 +498,10 @@
         const prevMsgs = Array.isArray(prev.messages) ? prev.messages : [];
         const nextMsgs = Array.isArray(chat.messages) ? chat.messages : [];
         const mergedMsgs = nextMsgs.length >= prevMsgs.length ? nextMsgs : prevMsgs;
-        map.set(chat.id, {
-          ...prev,
-          ...chat,
-          title: chat.title || prev.title,
-          messages: mergedMsgs
-        });
+        map.set(chat.id, { ...prev, ...chat, title: chat.title || prev.title, messages: mergedMsgs });
       }
-
       (Array.isArray(remoteList) ? remoteList : []).forEach(upsert);
       (Array.isArray(localList) ? localList : []).forEach(upsert);
-
       return Array.from(map.values()).sort((a, b) => {
         const ta = Number((a.id || "").replace("c_", "")) || 0;
         const tb = Number((b.id || "").replace("c_", "")) || 0;
@@ -525,23 +522,13 @@
       if (!state.userEmail || !state.cloudReady) return;
       const email = state.userEmail.toLowerCase();
       const chatsToSave = Array.isArray(forceChats) ? forceChats : state.chats;
-      const payload = {
-        email,
-        api_key: state.apiKey || "",
-        chats: chatsToSave,
-        updated_at: new Date().toISOString()
-      };
+      const payload = { email, api_key: state.apiKey || "", chats: chatsToSave, updated_at: new Date().toISOString() };
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}?on_conflict=email`, {
-          method: "POST",
-          headers: supabaseHeaders(),
-          body: JSON.stringify(payload)
+          method: "POST", headers: supabaseHeaders(), body: JSON.stringify(payload)
         });
-        if (res.status === 404 || res.status === 401 || res.status === 403) {
-          state.cloudReady = false;
-        } else if (res.ok) {
-          state.lastCloudDigest = computeDigest(chatsToSave);
-        }
+        if (res.status === 404 || res.status === 401 || res.status === 403) state.cloudReady = false;
+        else if (res.ok) state.lastCloudDigest = computeDigest(chatsToSave);
       } catch {}
     }
 
@@ -566,20 +553,16 @@
           const prevDigest = computeDigest(state.chats);
           const merged = mergeChats(state.chats, remoteChats);
           const mergedDigest = computeDigest(merged);
-
           const area = document.getElementById("chatArea");
           const nearBottom = area ? (area.scrollHeight - area.scrollTop - area.clientHeight < 120) : true;
-
           state.chats = merged;
           state.lastCloudDigest = remoteDigest;
           try { localStorage.setItem("vm_chats_" + email, JSON.stringify(merged)); } catch {}
           idbSet("chats_" + email, merged);
-
           if (row.api_key && !state.apiKey) {
             state.apiKey = row.api_key;
             persistSession(email, state.apiKey);
           }
-
           if (mergedDigest !== prevDigest || remoteDigest !== state.lastCloudDigest || showNotice) {
             renderHistory();
             renderChat(!nearBottom);
@@ -615,12 +598,50 @@
     }
 
     function cleanOutput(text) {
-      return String(text)
+      let s = String(text)
         .replace(/【[^】]*】/g, "")
         .replace(/\[\d+†[^\]]*\]/g, "")
         .replace(/[ \t]+\n/g, "\n")
         .replace(/\n{3,}/g, "\n\n")
         .trim();
+
+      const lines = s.split("\n");
+      const out = [];
+      let i = 0;
+      while (i < lines.length) {
+        if (lines[i].trim().startsWith("|") && i + 1 < lines.length && /^\|?[\s:-]+\|/.test(lines[i + 1].trim())) {
+          const block = [];
+          while (i < lines.length && lines[i].trim().startsWith("|")) {
+            block.push(lines[i].trim());
+            i++;
+          }
+          const rows = block.slice(2).map(r => r.split("|").map(c => c.trim()).filter(Boolean));
+          const looksLikeMcqTable = rows.some(r => r.some(c => /\([a-d]\)/i.test(c)));
+          if (looksLikeMcqTable) {
+            rows.forEach(r => {
+              if (r.length >= 2) {
+                const num = r[0].replace(/^\d+\.?\s*/, "");
+                const q = r[1];
+                const opts = r.slice(2).join(" ");
+                out.push(`${num ? num + ". " : ""}${q}`);
+                if (opts) {
+                  opts.split(/(?=\([a-d]\))/i).forEach(opt => {
+                    const t = opt.trim();
+                    if (t) out.push(`   ${t}`);
+                  });
+                }
+                out.push("");
+              }
+            });
+          } else {
+            out.push(...block);
+          }
+        } else {
+          out.push(lines[i]);
+          i++;
+        }
+      }
+      return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
     }
 
     function formatMsg(raw) {
@@ -632,6 +653,81 @@
         return html;
       }
       return `<p>${escapeHtml(cleaned).replace(/\n/g, "<br>")}</p>`;
+    }
+
+    // Real Client-Side File Exporters (XLSX, DOC, PPTX, PDF, CSV, MD, TXT, JSON)
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function parseRowsFromText(rawText) {
+      const lines = cleanOutput(rawText).split("\n").filter(Boolean);
+      return lines.map(line =>
+        line.includes("|")
+          ? line.split("|").map(c => c.trim()).filter(Boolean).filter(c => !/^[-:]+$/.test(c))
+          : [line]
+      ).filter(r => r.length);
+    }
+
+    function downloadAsExcel(rawText, filename = "verimind-sheet.xlsx") {
+      if (!window.XLSX) { showToast("Excel library unavailable"); return; }
+      const rows = parseRowsFromText(rawText);
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(rows.length ? rows : [["Content"], [rawText]]);
+      XLSX.utils.book_append_sheet(wb, ws, "VeriMind");
+      XLSX.writeFile(wb, filename);
+      showToast("XLSX downloaded!");
+    }
+
+    function downloadAsCsv(rawText, filename = "verimind-data.csv") {
+      const rows = parseRowsFromText(rawText);
+      const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+      triggerBlobDownload(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }), filename);
+      showToast("CSV downloaded!");
+    }
+
+    function downloadAsDoc(rawText, filename = "verimind-doc.doc") {
+      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;line-height:1.6;}</style></head><body>${formatMsg(rawText)}</body></html>`;
+      triggerBlobDownload(new Blob(["\ufeff", html], { type: "application/msword;charset=utf-8" }), filename);
+      showToast("DOC downloaded!");
+    }
+
+    function downloadAsPpt(rawText, filename = "verimind-slides.pptx") {
+      if (!window.PptxGenJS) { showToast("PPTX library unavailable"); return; }
+      const pptx = new PptxGenJS();
+      const chunks = cleanOutput(rawText).split(/\n\s*\n/).filter(Boolean);
+      const slides = chunks.length ? chunks : [rawText];
+      slides.slice(0, 15).forEach((block, idx) => {
+        const slide = pptx.addSlide();
+        slide.addText(`VeriMind AI — Slide ${idx + 1}`, { x: 0.5, y: 0.4, w: 9, h: 0.6, fontSize: 20, bold: true, color: "0D7A6F" });
+        slide.addText(block.slice(0, 1200), { x: 0.5, y: 1.2, w: 9, h: 4.8, fontSize: 14, color: "1F2937", valign: "top" });
+      });
+      pptx.writeFile({ fileName: filename });
+      showToast("PPTX downloaded!");
+    }
+
+    function downloadAsPdf(rawText, title = "VeriMind AI") {
+      const win = window.open("", "_blank");
+      if (!win) { showToast("Allow pop-up to save PDF"); return; }
+      win.document.write(`<!DOCTYPE html><html><head><title>${escapeHtml(title)}</title><style>
+        body{font-family:Inter,'Noto Sans Bengali',sans-serif;padding:28px;line-height:1.65;color:#111;}
+        table{width:100%;border-collapse:collapse;margin:12px 0;}th,td{border:1px solid #ddd;padding:8px;text-align:left;}
+      </style></head><body>${formatMsg(rawText)}</body></html>`);
+      win.document.close();
+      win.focus();
+      setTimeout(() => win.print(), 300);
+    }
+
+    function downloadRawFile(rawText, filename, mime = "text/plain;charset=utf-8") {
+      triggerBlobDownload(new Blob([rawText], { type: mime }), filename);
+      showToast(`${filename} downloaded!`);
     }
 
     function showToast(msg) {
@@ -719,11 +815,7 @@
     }
 
     function renderHistory() {
-      const labels = {
-        prism: "✦ Prism History",
-        excel: "📊 Excel History",
-        translate: "🌐 Translate History"
-      };
+      const labels = { prism: "✦ Prism History", excel: "📊 Excel History", translate: "🌐 Translate History" };
       document.getElementById("historyTitle").textContent = labels[state.ws];
       const notice = document.getElementById("guestNotice");
       notice.textContent = state.userEmail ? "☁ Cloud synced: " + state.userEmail : "Guest Mode: Closing tab deletes chats.";
@@ -751,7 +843,7 @@
             <h2>${state.lang === "en" ? "VeriMind Prism" : "ভেরিমাইন্ড প্রিজম"}</h2>
             <ul class="starter-list">
               <li>• <strong>Ki dorkar:</strong> Jekono proshno, live news, ba verified video/app link chaile likhe pathan.</li>
-              <li>• <strong>Cloud Sync:</strong> Email OTP login korle PC ar mobile-e chat sync thakbe.</li>
+              <li>• <strong>Real Files:</strong> Reply-er niche XLSX, DOC, PPTX, PDF, CSV, MD, TXT, JSON download button ache.</li>
             </ul>
             <div class="quick-chips">
               <button class="q-chip" onclick="useStarter('Ajker latest news ki? Full details dao')">📰 Ajker latest news</button>
@@ -826,7 +918,40 @@
           const copyBtn = document.createElement("button");
           copyBtn.textContent = "Copy";
           copyBtn.onclick = () => { navigator.clipboard.writeText(cleanOutput(m.text)); showToast("Copied!"); };
-          actions.appendChild(copyBtn);
+
+          const xlsxBtn = document.createElement("button");
+          xlsxBtn.textContent = "XLSX";
+          xlsxBtn.onclick = () => downloadAsExcel(m.text);
+
+          const docBtn = document.createElement("button");
+          docBtn.textContent = "DOC";
+          docBtn.onclick = () => downloadAsDoc(m.text);
+
+          const pptBtn = document.createElement("button");
+          pptBtn.textContent = "PPTX";
+          pptBtn.onclick = () => downloadAsPpt(m.text);
+
+          const pdfBtn = document.createElement("button");
+          pdfBtn.textContent = "PDF";
+          pdfBtn.onclick = () => downloadAsPdf(m.text);
+
+          const csvBtn = document.createElement("button");
+          csvBtn.textContent = "CSV";
+          csvBtn.onclick = () => downloadAsCsv(m.text);
+
+          const mdBtn = document.createElement("button");
+          mdBtn.textContent = "MD";
+          mdBtn.onclick = () => downloadRawFile(cleanOutput(m.text), "verimind-note.md", "text/markdown;charset=utf-8");
+
+          const txtBtn = document.createElement("button");
+          txtBtn.textContent = "TXT";
+          txtBtn.onclick = () => downloadRawFile(cleanOutput(m.text), "verimind-note.txt");
+
+          const jsonBtn = document.createElement("button");
+          jsonBtn.textContent = "JSON";
+          jsonBtn.onclick = () => downloadRawFile(JSON.stringify({ title: chat.title, content: cleanOutput(m.text) }, null, 2), "verimind-data.json", "application/json");
+
+          actions.append(copyBtn, xlsxBtn, docBtn, pptBtn, pdfBtn, csvBtn, mdBtn, txtBtn, jsonBtn);
         }
         el.appendChild(actions);
         area.appendChild(el);
@@ -966,25 +1091,16 @@
       });
 
       const sysPrompts = {
-        prism: `You are VeriMind AI, a flagship personal assistant combining the clarity of Gemini Pro, the nuance of Claude, and the practicality of ChatGPT Plus. Today's exact date is ${todayStr}. Workspace: ${state.ws}, Mode: ${state.mode}.
+        prism: `You are VeriMind AI, a flagship personal assistant matching the polish of Gemini Pro, Claude, and ChatGPT Plus. Today's date is ${todayStr}. Workspace: ${state.ws}, Mode: ${state.mode}.
 
-Understand human intent first:
-- Read past typos, shorthand, Banglish, mixed Bangla-English, or vague phrasing without judging or lecturing.
-- Infer what the user actually wants next, and if a critical detail is genuinely missing, give the best practical answer first and ask at most one brief clarifying question.
-- Use live web search for current facts, prices, news, rules, and links; never invent URLs, stats, or quotes, and strip raw tags like 【...】 or †L.
-
-Match format to the task:
-- Direct answers & decisions: lead with the answer in 1-2 lines, then concise reasons, trade-offs, and next steps.
-- Explanations & learning: break down concepts step by step in plain language with concrete examples.
-- Exams, MCQs & BCS practice: clean numbered questions with separate (a)-(d) options, no tables, no answer leaks in options; give answer key + brief explanations only when asked or at the end if requested.
-- Coding, spreadsheets & technical tasks: working, copy-ready code or formulas first, then edge cases and brief notes.
-- Comparisons & specs: compact Markdown tables only when they genuinely improve scanning.
-
-Tone & polish:
-- Calm, sharp, warm, and human—no robotic intros, no fluff, no repetitive sign-offs.
-- Mirror the user's language naturally (Bangla, English, or Banglish).`,
-        excel: `You are VeriMind AI (Excel Lab, Mode: ${state.mode}). Give the exact formula, audit result, or calculation first, show brief step-by-step logic, flag edge cases (#DIV/0!, blanks, duplicates), and reply in the user's language.`,
-        translate: `You are VeriMind AI (Translate Lab, Style: ${state.mode}). Deliver natural, accurate EN/Bangla translation matching the user's tone, then compact sections:
+Core rules:
+- Mirror the user's language naturally (Bangla, English, or Banglish) and handle typos or shorthand smoothly.
+- Lead with a clear, direct answer; keep paragraphs short and scannable with bold headings and bullets where helpful.
+- For MCQ / exam / BCS questions: write clean numbered questions with (a), (b), (c), (d) options on separate lines—never in a table and never leaking answers inside options.
+- NEVER invent fake download links for PDF, Word, Excel, PowerPoint, CSV, MD, TXT, or JSON; tell the user to tap the built-in XLSX, DOC, PPTX, PDF, CSV, MD, TXT, or JSON export buttons below the reply.
+- Use live web search for current facts, prices, news, or links; cite real links as [Source](https://...) with zero raw tags like 【...】 or †L.`,
+        excel: `You are VeriMind AI (Excel Lab, Mode: ${state.mode}). Give the exact formula, calculation, or audit result first, then concise notes and edge cases. Never invent fake file download links.`,
+        translate: `You are VeriMind AI (Translate Lab, Style: ${state.mode}). Provide natural EN/Bangla translation, then short sections:
 ### Translation
 ### Pronunciation
 ### Synonyms (সমার্থক শব্দ)

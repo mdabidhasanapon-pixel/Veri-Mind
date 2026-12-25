@@ -24,7 +24,6 @@
     }
     body[data-ws="excel"] { --accent: #1B7A43; --accent-soft: #E6F5EC; }
     body[data-ws="translate"] { --accent: #2563EB; --accent-soft: #E8F0FE; }
-    body[data-ws="studio"] { --accent: #7C3AED; --accent-soft: #F3E8FF; }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -39,7 +38,7 @@
 
     header {
       background: var(--surface); border-bottom: 1px solid var(--border);
-      padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+      padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
     }
     .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .brand { display: flex; align-items: center; gap: 8px; }
@@ -53,11 +52,10 @@
     }
     .icon-btn:active { transform: scale(0.96); }
     .controls { display: flex; align-items: center; gap: 6px; }
-    .ws-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .ws-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .ws-tab {
       background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
-      border-radius: 10px; padding: 7px 4px; font-size: 11.5px; font-weight: 600; cursor: pointer;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      border-radius: 10px; padding: 7px 6px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .ws-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
@@ -85,6 +83,7 @@
     }
     .q-chip:active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
+    /* ChatGPT-Style Messages */
     .msg { word-wrap: break-word; font-size: 15.5px; line-height: 1.75; }
     .msg.user {
       align-self: flex-end; max-width: 82%;
@@ -136,23 +135,6 @@
       overflow-x: auto; margin: 12px 0; font-size: 13px; line-height: 1.5;
     }
     .ai-body pre code { background: none; padding: 0; color: inherit; }
-
-    .media-card {
-      margin-top: 10px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
-      max-width: 440px;
-    }
-    .media-card img, .media-card video, .media-card canvas {
-      width: 100%; border-radius: 10px; background: #000; display: block;
-    }
-    .editor-controls { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
-    .slider-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
-    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .preset-btn {
-      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
-      border-radius: 8px; padding: 5px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
-    }
 
     .msg-actions { display: flex; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
     .msg-actions button { background: none; border: none; color: inherit; cursor: pointer; font-weight: 600; }
@@ -255,7 +237,6 @@
       <button class="ws-tab active" data-ws="prism" onclick="setWorkspace('prism')">✦ Prism</button>
       <button class="ws-tab" data-ws="excel" onclick="setWorkspace('excel')">📊 Excel</button>
       <button class="ws-tab" data-ws="translate" onclick="setWorkspace('translate')">🌐 Translate</button>
-      <button class="ws-tab" data-ws="studio" onclick="setWorkspace('studio')">🎨 Studio</button>
     </div>
   </header>
 
@@ -266,7 +247,7 @@
     <div class="attach-preview" id="attachPreview"></div>
     <div class="composer">
       <input type="file" id="fileInput" class="hidden" onchange="handleFile(event)" />
-      <button class="icon-btn" onclick="document.getElementById('fileInput').click()" title="Attach">＋</button>
+      <button class="icon-btn" onclick="document.getElementById('fileInput').click()" title="Attach Excel/CSV/Text">＋</button>
       <textarea id="promptInput" rows="1" placeholder="Ask anything..."></textarea>
       <button class="icon-btn" onclick="startVoice()" title="Voice">🎙</button>
       <button class="send-btn" onclick="sendMessage()">Send</button>
@@ -371,7 +352,7 @@
       apiKey: localStorage.getItem(keyStorageName(initialEmail)) || localStorage.getItem("vm_api_key") || "",
       voiceLang: localStorage.getItem("vm_voice_lang") || "auto",
       chats: [],
-      activeIds: { prism: null, excel: null, translate: null, studio: null },
+      activeIds: { prism: null, excel: null, translate: null },
       attachment: null,
       generatedOtp: null,
       otpExpiry: 0,
@@ -392,19 +373,13 @@
         { id: "tr_auto", label: "⇄ Auto (EN/বাং)" },
         { id: "tr_formal", label: "Formal" },
         { id: "tr_casual", label: "Casual" }
-      ],
-      studio: [
-        { id: "studio_img", label: "🖼 Create Image" },
-        { id: "studio_edit", label: "✨ Edit Photo" },
-        { id: "studio_vid", label: "🎬 Video Lab" }
       ]
     };
 
     const PLACEHOLDERS = {
       prism: "Ask anything...",
       excel: "Paste data, ask formula, or attach .xlsx/.csv...",
-      translate: "Type English or বাংলা to translate...",
-      studio: "Describe exact image/video, or attach photo (＋) + edit command..."
+      translate: "Type English or বাংলা to translate..."
     };
 
     function storage() { return state.userEmail ? localStorage : sessionStorage; }
@@ -413,7 +388,7 @@
     function loadChats() {
       try { state.chats = JSON.parse(storage().getItem(storageKey()) || "[]"); }
       catch { state.chats = []; }
-      state.activeIds = { prism: null, excel: null, translate: null, studio: null };
+      state.activeIds = { prism: null, excel: null, translate: null };
     }
     function saveChats() {
       try { storage().setItem(storageKey(), JSON.stringify(state.chats)); } catch {}
@@ -502,7 +477,7 @@
 
     function createChatForCurrentWs() {
       const id = "c_" + Date.now();
-      const labels = { prism: "Prism", excel: "Excel", translate: "Translate", studio: "Studio" };
+      const labels = { prism: "Prism", excel: "Excel", translate: "Translate" };
       state.chats.unshift({ id, title: "New " + labels[state.ws] + " chat", ws: state.ws, messages: [] });
       state.activeIds[state.ws] = id;
       saveChats();
@@ -514,8 +489,7 @@
       return state.chats.find(c => c.id === id && c.ws === state.ws) || null;
     }
 
-    function useStarter(text, forceMode) {
-      if (forceMode) { state.mode = forceMode; renderModes(); }
+    function useStarter(text) {
       document.getElementById("promptInput").value = text;
       sendMessage();
     }
@@ -524,8 +498,7 @@
       const labels = {
         prism: "✦ Prism History",
         excel: "📊 Excel History",
-        translate: "🌐 Translate History",
-        studio: "🎨 Studio History"
+        translate: "🌐 Translate History"
       };
       document.getElementById("historyTitle").textContent = labels[state.ws];
       const notice = document.getElementById("guestNotice");
@@ -578,161 +551,19 @@
             </div>
           </div>`;
       }
-      if (state.ws === "translate") {
-        return `
-          <div class="starter-card">
-            <span class="starter-badge">🌐 TRANSLATOR LAB (EN ⇄ বাংলা)</span>
-            <h2>${state.lang === "en" ? "Translator Lab" : "অনুবাদ ল্যাব"}</h2>
-            <ul class="starter-list">
-              <li>• <strong>Ki dorkar:</strong> Shudhu English ba বাংলা word/sentence likhe pathan.</li>
-              <li>• <strong>Ki paben:</strong> Translation, Pronunciation, Synonyms (সমার্থক), Antonyms (বিপরীত), ar Example.</li>
-            </ul>
-            <div class="quick-chips">
-              <button class="q-chip" onclick="useStarter('Confidence')">🔤 Translate "Confidence"</button>
-              <button class="q-chip" onclick="useStarter('পরিশ্রম')">🔤 Translate "পরিশ্রম"</button>
-            </div>
-          </div>`;
-      }
       return `
         <div class="starter-card">
-          <span class="starter-badge">🎨 STUDIO — SMART IMAGE, EDIT & VIDEO</span>
-          <h2>${state.lang === "en" ? "VeriMind Studio" : "ভেরিমাইন্ড স্টুডিও"}</h2>
+          <span class="starter-badge">🌐 TRANSLATOR LAB (EN ⇄ বাংলা)</span>
+          <h2>${state.lang === "en" ? "Translator Lab" : "অনুবাদ ল্যাব"}</h2>
           <ul class="starter-list">
-            <li>• <strong>Create Image:</strong> Bangla/Banglish/English-e ja bolben, AI exact oirokom HD pic banabe.</li>
-            <li>• <strong>Edit Photo (No Face Change):</strong> ＋ diye pic upload kore edit command likhun (jemon: "cinematic koro", "background beach dao").</li>
-            <li>• <strong>Video Lab:</strong> Clean smooth animated video create & download korun.</li>
+            <li>• <strong>Ki dorkar:</strong> Shudhu English ba বাংলা word/sentence likhe pathan.</li>
+            <li>• <strong>Ki paben:</strong> Translation, Pronunciation, Synonyms (সমার্থক), Antonyms (বিপরীত), ar Example.</li>
           </ul>
-          <button class="btn-primary" onclick="state.mode='studio_edit';renderModes();document.getElementById('fileInput').click()">📎 Upload Photo to Edit</button>
           <div class="quick-chips">
-            <button class="q-chip" onclick="useStarter('Padma nodir upore shondhar shundor nouka, realistic 4k', 'studio_img')">🖼 Create Sample Pic</button>
-            <button class="q-chip" onclick="useStarter('Brishtir rate Dhaka rasta neon light', 'studio_vid')">🎬 Create Smooth Video</button>
+            <button class="q-chip" onclick="useStarter('Confidence')">🔤 Translate "Confidence"</button>
+            <button class="q-chip" onclick="useStarter('পরিশ্রম')">🔤 Translate "পরিশ্রম"</button>
           </div>
         </div>`;
-    }
-
-    function detectInitialFilter(cmd) {
-      const t = (cmd || "").toLowerCase();
-      if (/b&w|black\s*and\s*white|সাদা\s*কালো|gray/.test(t)) return { b:102, c:118, s:0, blur:0, sepia:0, gray:100 };
-      if (/vintage|retro|old|পুরানো/.test(t)) return { b:102, c:95, s:85, blur:0, sepia:48, gray:0 };
-      if (/cinematic|movie|dramatic|সিনেমাটিক/.test(t)) return { b:94, c:126, s:115, blur:0, sepia:12, gray:0 };
-      if (/bright|light|আলো|উজ্জ্বল/.test(t)) return { b:125, c:106, s:112, blur:0, sepia:0, gray:0 };
-      if (/dark|moody|অন্ধকার/.test(t)) return { b:78, c:122, s:95, blur:0, sepia:0, gray:0 };
-      if (/vivid|color|রঙিন/.test(t)) return { b:105, c:112, s:150, blur:0, sepia:0, gray:0 };
-      if (/blur|soft|ব্লার/.test(t)) return { b:100, c:100, s:100, blur:3, sepia:0, gray:0 };
-      return { b:100, c:100, s:100, blur:0, sepia:0, gray:0 };
-    }
-
-    function buildPhotoEditor(dataUrl, container, initialCmd) {
-      const card = document.createElement("div");
-      card.className = "media-card";
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      const filters = detectInitialFilter(initialCmd);
-
-      const draw = () => {
-        if (!img.naturalWidth) return;
-        const scale = Math.min(1, 900 / img.naturalWidth);
-        canvas.width = Math.round(img.naturalWidth * scale);
-        canvas.height = Math.round(img.naturalHeight * scale);
-        ctx.filter = `brightness(${filters.b}%) contrast(${filters.c}%) saturate(${filters.s}%) blur(${filters.blur}px) sepia(${filters.sepia}%) grayscale(${filters.gray}%)`;
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      };
-      img.onload = draw;
-      img.src = dataUrl;
-      card.appendChild(canvas);
-
-      const presets = document.createElement("div");
-      presets.className = "preset-row";
-      const presetList = [
-        { name: "Original", v: { b:100, c:100, s:100, blur:0, sepia:0, gray:0 } },
-        { name: "Cinematic", v: { b:94, c:126, s:115, blur:0, sepia:12, gray:0 } },
-        { name: "Vivid", v: { b:105, c:112, s:150, blur:0, sepia:0, gray:0 } },
-        { name: "Vintage", v: { b:102, c:95, s:85, blur:0, sepia:48, gray:0 } },
-        { name: "B&W", v: { b:102, c:118, s:0, blur:0, sepia:0, gray:100 } }
-      ];
-      const controls = document.createElement("div");
-      controls.className = "editor-controls";
-      const sliderDefs = [
-        { key: "b", label: "Brightness", min: 50, max: 160 },
-        { key: "c", label: "Contrast", min: 50, max: 160 },
-        { key: "s", label: "Color", min: 0, max: 200 },
-        { key: "blur", label: "Soft Blur", min: 0, max: 8 }
-      ];
-      const inputs = {};
-      sliderDefs.forEach(def => {
-        const row = document.createElement("div");
-        row.className = "slider-row";
-        row.innerHTML = `<span style="width:74px;font-weight:600;">${def.label}</span>`;
-        const inp = document.createElement("input");
-        inp.type = "range"; inp.min = def.min; inp.max = def.max; inp.value = filters[def.key];
-        inp.oninput = () => { filters[def.key] = Number(inp.value); draw(); };
-        inputs[def.key] = inp;
-        row.appendChild(inp);
-        controls.appendChild(row);
-      });
-      presetList.forEach(p => {
-        const btn = document.createElement("button");
-        btn.className = "preset-btn";
-        btn.textContent = p.name;
-        btn.onclick = () => {
-          Object.assign(filters, p.v);
-          Object.keys(inputs).forEach(k => inputs[k].value = filters[k]);
-          draw();
-        };
-        presets.appendChild(btn);
-      });
-      const dlBtn = document.createElement("button");
-      dlBtn.className = "btn-primary";
-      dlBtn.textContent = "⬇ Download Edited Photo";
-      dlBtn.onclick = () => {
-        const a = document.createElement("a");
-        a.href = canvas.toDataURL("image/png");
-        a.download = "verimind-edited.png";
-        a.click();
-        showToast("Edited photo downloaded!");
-      };
-      card.appendChild(presets);
-      card.appendChild(controls);
-      card.appendChild(dlBtn);
-      container.appendChild(card);
-    }
-
-    async function createAnimatedVideo(imgUrl) {
-      return new Promise((resolve) => {
-        if (!window.MediaRecorder) { resolve(null); return; }
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          canvas.width = 720; canvas.height = 720;
-          const ctx = canvas.getContext("2d");
-          const stream = canvas.captureStream(30);
-          let recorder;
-          try { recorder = new MediaRecorder(stream, { mimeType: "video/webm" }); }
-          catch { resolve(null); return; }
-          const chunks = [];
-          recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-          recorder.onstop = () => resolve(URL.createObjectURL(new Blob(chunks, { type: "video/webm" })));
-          recorder.start();
-          const duration = 5000, start = performance.now();
-          const renderFrame = (now) => {
-            const t = Math.min(1, (now - start) / duration);
-            const zoom = 1 + t * 0.16;
-            const w = canvas.width * zoom, h = canvas.height * zoom;
-            const panX = (canvas.width - w) / 2 + Math.sin(t * Math.PI) * 14;
-            const panY = (canvas.height - h) / 2;
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, panX, panY, w, h);
-            if (t < 1) requestAnimationFrame(renderFrame);
-            else recorder.stop();
-          };
-          requestAnimationFrame(renderFrame);
-        };
-        img.onerror = () => resolve(null);
-        img.src = imgUrl;
-      });
     }
 
     function renderChat() {
@@ -750,24 +581,6 @@
         if (m.role === "ai") {
           body.className = "ai-body";
           if (m.text) body.innerHTML = formatMsg(m.text);
-
-          if (m.imageUrl) {
-            const card = document.createElement("div");
-            card.className = "media-card";
-            card.innerHTML = `
-              <img src="${m.imageUrl}" alt="Generated image" />
-              <a class="btn-primary" href="${m.imageUrl}" target="_blank" download="verimind-image.png">⬇ Open / Download Image</a>`;
-            body.appendChild(card);
-          }
-          if (m.videoUrl) {
-            const card = document.createElement("div");
-            card.className = "media-card";
-            card.innerHTML = `
-              <video src="${m.videoUrl}" controls autoplay loop muted playsinline></video>
-              <a class="btn-primary" href="${m.videoUrl}" download="verimind-video.webm">⬇ Download Video (.webm)</a>`;
-            body.appendChild(card);
-          }
-          if (m.editImageData) buildPhotoEditor(m.editImageData, body, m.editCmd || "");
         } else {
           body.textContent = m.text;
         }
@@ -800,19 +613,12 @@
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      if (file.type.startsWith("image/")) {
-        reader.onload = ev => {
-          state.attachment = { name: file.name, type: "image", mime: file.type, data: String(ev.target.result) };
-          renderAttachment();
-          showToast("Photo attached! Write what to edit & tap Send.");
-        };
-        reader.readAsDataURL(file);
-      } else if (/\.(xlsx|xls|csv)$/i.test(file.name)) {
+      if (/\.(xlsx|xls|csv)$/i.test(file.name)) {
         reader.onload = ev => {
           try {
             const wb = XLSX.read(ev.target.result, { type: "array" });
             const ws = wb.Sheets[wb.SheetNames[0]];
-            state.attachment = { name: file.name, type: "text", data: XLSX.utils.sheet_to_csv(ws) };
+            state.attachment = { name: file.name, data: XLSX.utils.sheet_to_csv(ws) };
             renderAttachment();
             showToast("File attached!");
           } catch { showToast("Could not read spreadsheet"); }
@@ -820,7 +626,7 @@
         reader.readAsArrayBuffer(file);
       } else {
         reader.onload = ev => {
-          state.attachment = { name: file.name, type: "text", data: String(ev.target.result) };
+          state.attachment = { name: file.name, data: String(ev.target.result) };
           renderAttachment();
           showToast("File attached!");
         };
@@ -833,55 +639,6 @@
       p.innerHTML = state.attachment
         ? `<span class="chip">${escapeHtml(state.attachment.name)} <button onclick="state.attachment=null;renderAttachment()" style="border:none;background:none;cursor:pointer;">✕</button></span>`
         : "";
-    }
-
-    // Rewrite Bangla/Banglish/short prompt into exact detailed English image prompt
-    async function enhanceImagePrompt(userPrompt) {
-      const msgs = [
-        {
-          role: "system",
-          content: "Convert the user's request (English, Bangla, or Banglish) into ONE concise, highly accurate English image-generation prompt describing the exact subject, lighting, style, and composition. Output ONLY the English prompt, nothing else."
-        },
-        { role: "user", content: userPrompt }
-      ];
-      let enhanced = null;
-      if (state.apiKey && !state.apiKey.startsWith("AIza") && !state.apiKey.startsWith("AQ.")) {
-        enhanced = await callGroqAutoSwitch(msgs, false);
-      }
-      if (!enhanced) enhanced = await callKeylessBackup(msgs);
-      return (enhanced || userPrompt).replace(/^["']|["']$/g, "").trim();
-    }
-
-    // True Nano Banana-style AI Image Edit (when Gemini Key is set)
-    async function callGeminiImageEdit(base64DataUrl, mimeType, instruction) {
-      if (!state.apiKey || (!state.apiKey.startsWith("AIza") && !state.apiKey.startsWith("AQ."))) return null;
-      const base64Data = base64DataUrl.split(",")[1];
-      const models = ["gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"];
-      for (const model of models) {
-        try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": state.apiKey },
-            body: JSON.stringify({
-              contents: [{
-                role: "user",
-                parts: [
-                  { text: `Edit this photo exactly as requested while keeping the person's face completely unchanged: ${instruction}` },
-                  { inlineData: { mimeType: mimeType || "image/jpeg", data: base64Data } }
-                ]
-              }],
-              generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
-            })
-          });
-          const data = await res.json();
-          const parts = data?.candidates?.[0]?.content?.parts || [];
-          const imgPart = parts.find(p => p.inlineData?.data);
-          if (res.ok && imgPart) {
-            return `data:${imgPart.inlineData.mimeType || "image/png"};base64,${imgPart.inlineData.data}`;
-          }
-        } catch {}
-      }
-      return null;
     }
 
     async function callKeylessBackup(messages) {
@@ -965,13 +722,11 @@
       const text = input.value.trim();
       if (!text && !state.attachment) return;
 
-      const isFaceChange = /(face\s*swap|change\s*face|replace\s*face|deepfake|মুখ\s*বদল|ফেস\s*চেঞ্জ|চেহারা\s*বদল)/i.test(text);
-
       let chat = getActiveChat();
       if (!chat) chat = createChatForCurrentWs();
 
       const currentAttach = state.attachment;
-      const fullPrompt = currentAttach && currentAttach.type !== "image"
+      const fullPrompt = currentAttach
         ? `${text}\n\n[Attached File: ${currentAttach.name}]\n${currentAttach.data}`
         : text;
 
@@ -979,55 +734,6 @@
       if (chat.messages.length === 1) chat.title = (text || currentAttach.name).slice(0, 32);
       input.value = ""; state.attachment = null; renderAttachment();
       saveChats(); renderChat();
-
-      if (state.ws === "studio") {
-        if (isFaceChange) {
-          chat.messages.push({
-            role: "ai",
-            text: "Face change / face swap support kora hoy na. Baki jekono edit (background, lighting, color, cinematic look) korte parben."
-          });
-          saveChats(); renderChat();
-          return;
-        }
-
-        if (currentAttach && currentAttach.type === "image") {
-          const thinking = { role: "ai", text: "Editing your photo..." };
-          chat.messages.push(thinking);
-          renderChat();
-
-          // Try true AI image editing first if Gemini key is set
-          const aiEdited = text ? await callGeminiImageEdit(currentAttach.data, currentAttach.mime, text) : null;
-          if (aiEdited) {
-            thinking.text = "### AI Edited Photo Ready";
-            thinking.imageUrl = aiEdited;
-          } else {
-            thinking.text = "### Photo Editor Ready\nPreset & slider diye fine-tune kore download korun:";
-            thinking.editImageData = currentAttach.data;
-            thinking.editCmd = text;
-          }
-          saveChats(); renderChat();
-          return;
-        }
-
-        const thinking = { role: "ai", text: state.mode === "studio_vid" ? "Preparing smooth video..." : "Creating exact image..." };
-        chat.messages.push(thinking);
-        renderChat();
-
-        const enhancedPrompt = await enhanceImagePrompt(text || "cinematic nature landscape");
-        const seed = Math.floor(Math.random() * 999999);
-        const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(enhancedPrompt)}?model=flux&width=1024&height=1024&nologo=true&seed=${seed}`;
-
-        if (state.mode === "studio_vid") {
-          const vidUrl = await createAnimatedVideo(imgUrl);
-          if (vidUrl) { thinking.text = "### Animated Video Ready"; thinking.videoUrl = vidUrl; }
-          else { thinking.text = "### Image Ready"; thinking.imageUrl = imgUrl; }
-        } else {
-          thinking.text = "### Image Created";
-          thinking.imageUrl = imgUrl;
-        }
-        saveChats(); renderChat();
-        return;
-      }
 
       const todayStr = new Date().toLocaleDateString("en-US", {
         weekday: "long", year: "numeric", month: "long", day: "numeric"

@@ -64,9 +64,7 @@
       align-self: flex-start; background: var(--surface); border: 1px solid var(--border);
       border-left: 3px solid var(--accent); border-bottom-left-radius: 4px;
     }
-    .msg code {
-      background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-size: 12.5px;
-    }
+    .msg code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
     .msg-actions { display: flex; gap: 10px; margin-top: 6px; font-size: 11px; color: var(--muted); }
     .msg-actions button {
       background: none; border: none; color: inherit; cursor: pointer; font-weight: 600; text-decoration: underline;
@@ -474,26 +472,10 @@
         : "";
     }
 
-    async function getGroqModels() {
-      const fallback = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile", "qwen/qwen3-32b"];
-      try {
-        const res = await fetch("https://api.groq.com/openai/v1/models", {
-          headers: { "Authorization": "Bearer " + state.apiKey }
-        });
-        const data = await res.json();
-        if (res.ok && Array.isArray(data?.data) && data.data.length) {
-          const ids = data.data.map(m => m.id).filter(Boolean);
-          const preferred = ["llama-3.1-8b-instant", "llama-3.3-70b-versatile", ...ids];
-          return [...new Set(preferred)];
-        }
-      } catch {}
-      return fallback;
-    }
-
     async function callGroqWithFallback(messages) {
-      const models = await getGroqModels();
+      const models = ["openai/gpt-oss-120b", "llama-3.1-8b-instant", "llama-3.3-70b-versatile"];
       const errors = [];
-      for (const model of models.slice(0, 5)) {
+      for (const model of models) {
         try {
           const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST",
@@ -504,9 +486,8 @@
             body: JSON.stringify({ model, temperature: 0.25, messages })
           });
           const data = await res.json();
-          if (res.ok && data?.choices?.[0]?.message?.content) {
-            return data.choices[0].message.content;
-          }
+          const content = data?.choices?.[0]?.message?.content;
+          if (res.ok && content) return content;
           errors.push(`${model}: ${data?.error?.message || res.status}`);
         } catch (e) {
           errors.push(`${model}: ${e.message}`);

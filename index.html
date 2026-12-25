@@ -88,7 +88,7 @@
     .composer { display: flex; align-items: flex-end; gap: 6px; }
     .composer textarea {
       flex: 1; background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 10px 12px; font-size: 14px; resize: none; max-height: 110px; color: var(--text); outline: none;
+      padding: 10px 12px; font-size: 14px; resize: none; max-height: 160px; color: var(--text); outline: none;
     }
     .composer textarea:focus { border-color: var(--accent); }
     .send-btn {
@@ -451,14 +451,14 @@
             const wb = XLSX.read(ev.target.result, { type: "array" });
             const ws = wb.Sheets[wb.SheetNames[0]];
             const csv = XLSX.utils.sheet_to_csv(ws);
-            state.attachment = { name: file.name, data: csv.slice(0, 12000) };
+            state.attachment = { name: file.name, data: csv };
             renderAttachment();
           } catch { showToast("Could not read spreadsheet"); }
         };
         reader.readAsArrayBuffer(file);
       } else {
         reader.onload = ev => {
-          state.attachment = { name: file.name, data: String(ev.target.result).slice(0, 12000) };
+          state.attachment = { name: file.name, data: String(ev.target.result) };
           renderAttachment();
         };
         reader.readAsText(file);
@@ -473,27 +473,23 @@
     }
 
     async function callGroqWithFallback(messages) {
-      const models = ["openai/gpt-oss-120b", "llama-3.1-8b-instant", "llama-3.3-70b-versatile"];
-      const errors = [];
-      for (const model of models) {
-        try {
-          const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": "Bearer " + state.apiKey
-            },
-            body: JSON.stringify({ model, temperature: 0.25, messages })
-          });
-          const data = await res.json();
-          const content = data?.choices?.[0]?.message?.content;
-          if (res.ok && content) return content;
-          errors.push(`${model}: ${data?.error?.message || res.status}`);
-        } catch (e) {
-          errors.push(`${model}: ${e.message}`);
-        }
+      const model = "openai/gpt-oss-120b";
+      try {
+        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + state.apiKey
+          },
+          body: JSON.stringify({ model, temperature: 0.25, messages })
+        });
+        const data = await res.json();
+        const content = data?.choices?.[0]?.message?.content;
+        if (res.ok && content) return content;
+        return "Groq request failed:\n" + (data?.error?.message || res.status);
+      } catch (e) {
+        return "Groq request failed:\n" + e.message;
       }
-      return "Groq request failed:\n" + errors.join("\n");
     }
 
     async function sendMessage() {
@@ -527,7 +523,7 @@
 5) **Example Sentence**`
       };
 
-      const historySlice = chat.messages.slice(-10);
+      const historySlice = chat.messages.slice(-20);
       const thinking = { role: "ai", text: "Thinking..." };
       chat.messages.push(thinking);
       renderChat();

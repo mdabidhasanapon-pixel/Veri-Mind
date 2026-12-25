@@ -109,10 +109,7 @@
       margin: 6px 0 14px 20px; display: flex; flex-direction: column; gap: 8px;
     }
     .ai-body li { padding-left: 4px; }
-    .ai-body hr {
-      border: none; border-top: 1px solid #E5E7EB; margin: 18px 0;
-    }
-    /* ChatGPT-Style Pill Source Links */
+    .ai-body hr { border: none; border-top: 1px solid #E5E7EB; margin: 18px 0; }
     .ai-body a {
       display: inline-block;
       background: #F3F4F6; color: #374151;
@@ -122,14 +119,8 @@
     }
     .ai-body a:active { background: #E5E7EB; }
 
-    /* ChatGPT-Style Clean Tables */
-    .table-wrap {
-      width: 100%; overflow-x: auto; margin: 14px 0 18px;
-      -webkit-overflow-scrolling: touch;
-    }
-    .ai-body table {
-      width: 100%; border-collapse: collapse; font-size: 14.5px; text-align: left;
-    }
+    .table-wrap { width: 100%; overflow-x: auto; margin: 14px 0 18px; -webkit-overflow-scrolling: touch; }
+    .ai-body table { width: 100%; border-collapse: collapse; font-size: 14.5px; text-align: left; }
     .ai-body th {
       font-weight: 600; color: #000000; padding: 10px 8px 10px 0;
       border-bottom: 1.5px solid #E5E7EB; white-space: nowrap;
@@ -140,16 +131,13 @@
     }
     .ai-body tr:last-child td { border-bottom: none; }
 
-    .ai-body code {
-      background: var(--surface-2); padding: 2px 6px; border-radius: 6px; font-size: 13.5px;
-    }
+    .ai-body code { background: var(--surface-2); padding: 2px 6px; border-radius: 6px; font-size: 13.5px; }
     .ai-body pre {
       background: #1F2937; color: #F9FAFB; padding: 12px; border-radius: 12px;
       overflow-x: auto; margin: 12px 0; font-size: 13px; line-height: 1.5;
     }
     .ai-body pre code { background: none; padding: 0; color: inherit; }
 
-    /* Media Cards */
     .media-card {
       margin-top: 10px; background: var(--surface); border: 1px solid var(--border);
       border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
@@ -446,14 +434,11 @@
         .trim();
     }
 
-    // Full GFM Markdown Renderer (Clean ChatGPT Tables, HR, Lists, Pill Links)
     function formatMsg(raw) {
       const cleaned = cleanOutput(raw);
       if (window.marked) {
         let html = marked.parse(cleaned);
-        // Make all links open in new tab/app
         html = html.replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ');
-        // Wrap tables for smooth mobile scroll
         html = html.replace(/<table>/g, '<div class="table-wrap"><table>').replace(/<\/table>/g, '</table></div>');
         return html;
       }
@@ -570,7 +555,7 @@
             <h2>${state.lang === "en" ? "VeriMind Prism" : "ভেরিমাইন্ড প্রিজম"}</h2>
             <ul class="starter-list">
               <li>• <strong>Ki dorkar:</strong> Jekono proshno, live news, ba verified video/app link chaile likhe pathan.</li>
-              <li>• <strong>Verified Links:</strong> YouTube ba onno app-er link-e tap korlei direct oi app-e open hobe.</li>
+              <li>• <strong>Auto-Backup:</strong> Ek model limit sesh hole automatic next model-e switch hobe.</li>
             </ul>
             <div class="quick-chips">
               <button class="q-chip" onclick="useStarter('Ajker latest news ki? Full details dao')">📰 Ajker latest news</button>
@@ -845,9 +830,23 @@
         : "";
     }
 
+    // Free Key-less Backup (Pollinations OpenAI-compatible Text API)
+    async function callKeylessBackup(messages) {
+      try {
+        const res = await fetch("https://text.pollinations.ai/openai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: "openai", messages })
+        });
+        const data = await res.json();
+        const content = data?.choices?.[0]?.message?.content;
+        if (res.ok && content) return cleanOutput(content);
+      } catch {}
+      return null;
+    }
+
     async function callGeminiWithSearch(systemPrompt, historySlice) {
       const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
-      let lastErr = "No response received.";
       for (const model of models) {
         try {
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -866,30 +865,50 @@
           const data = await res.json();
           const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
           if (res.ok && text.trim()) return cleanOutput(text);
-          lastErr = data?.error?.message || res.status;
-        } catch (e) { lastErr = e.message; }
+        } catch {}
       }
-      return "Error: " + lastErr;
+      return null;
     }
 
-    async function callGroq(messages, enableSearch) {
-      const payload = { model: "openai/gpt-oss-120b", temperature: 0.25, messages };
-      if (enableSearch) {
-        payload.tools = [{ type: "browser_search" }];
-        payload.tool_choice = "auto";
+    // Multi-Model Groq Auto-Switch (Separate daily limits per model)
+    async function callGroqAutoSwitch(messages, enableSearch) {
+      const models = [
+        { id: "openai/gpt-oss-120b", search: enableSearch },
+        { id: "openai/gpt-oss-20b", search: enableSearch },
+        { id: "llama-3.3-70b-versatile", search: false },
+        { id: "llama-3.1-8b-instant", search: false }
+      ];
+
+      for (const m of models) {
+        const payload = { model: m.id, temperature: 0.25, messages };
+        if (m.search) {
+          payload.tools = [{ type: "browser_search" }];
+          payload.tool_choice = "auto";
+        }
+        try {
+          const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + state.apiKey },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          const content = data?.choices?.[0]?.message?.content;
+          if (res.ok && content) return cleanOutput(content);
+
+          // If search tool failed on this model, retry same model without search
+          if (m.search && res.status !== 429) {
+            const res2 = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "Authorization": "Bearer " + state.apiKey },
+              body: JSON.stringify({ model: m.id, temperature: 0.25, messages })
+            });
+            const data2 = await res2.json();
+            const content2 = data2?.choices?.[0]?.message?.content;
+            if (res2.ok && content2) return cleanOutput(content2);
+          }
+        } catch {}
       }
-      try {
-        const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + state.apiKey },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        const content = data?.choices?.[0]?.message?.content;
-        if (res.ok && content) return cleanOutput(content);
-        if (enableSearch) return await callGroq(messages, false);
-        return "Error: " + (data?.error?.message || res.status);
-      } catch (e) { return "Network error: " + e.message; }
+      return null;
     }
 
     async function sendMessage() {
@@ -948,12 +967,6 @@
         return;
       }
 
-      if (!state.apiKey) {
-        showToast("Enter Key in Settings");
-        openModal("settingsModal");
-        return;
-      }
-
       const todayStr = new Date().toLocaleDateString("en-US", {
         weekday: "long", year: "numeric", month: "long", day: "numeric"
       });
@@ -969,27 +982,35 @@
 ### Example Sentence`
       };
 
-      const historySlice = chat.messages.slice(-20);
+      // Token Saver: send last 8 messages instead of 20 (3x longer daily quota)
+      const historySlice = chat.messages.slice(-8);
       const thinking = { role: "ai", text: state.ws === "prism" ? "Searching..." : "Thinking..." };
       chat.messages.push(thinking);
       renderChat();
 
-      try {
+      const stdMessages = [
+        { role: "system", content: sysPrompts[state.ws] },
+        ...historySlice.map(m => ({
+          role: m.role === "user" ? "user" : "assistant",
+          content: m.apiText || m.text
+        }))
+      ];
+
+      let reply = null;
+      if (state.apiKey) {
         if (state.apiKey.startsWith("AIza") || state.apiKey.startsWith("AQ.")) {
-          thinking.text = await callGeminiWithSearch(sysPrompts[state.ws], historySlice);
+          reply = await callGeminiWithSearch(sysPrompts[state.ws], historySlice);
         } else {
-          const groqMessages = [
-            { role: "system", content: sysPrompts[state.ws] },
-            ...historySlice.map(m => ({
-              role: m.role === "user" ? "user" : "assistant",
-              content: m.apiText || m.text
-            }))
-          ];
-          thinking.text = await callGroq(groqMessages, state.ws === "prism");
+          reply = await callGroqAutoSwitch(stdMessages, state.ws === "prism");
         }
-      } catch (err) {
-        thinking.text = "Network error: " + err.message;
       }
+
+      // Automatic Key-less Backup if all models hit limit or no key set
+      if (!reply) {
+        reply = await callKeylessBackup(stdMessages);
+      }
+
+      thinking.text = reply || "Server busy right now. Please try again in a few seconds.";
       saveChats(); renderChat();
     }
 

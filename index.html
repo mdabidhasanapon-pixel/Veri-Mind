@@ -432,7 +432,11 @@
 
     function computeDigest(chats) {
       if (!Array.isArray(chats)) return "";
-      return chats.map(c => `${c.id}:${(c.messages || []).length}:${(c.messages || []).slice(-1)[0]?.text || ""}`).join("|");
+      return chats.map(c => {
+        const msgs = Array.isArray(c.messages) ? c.messages : [];
+        const last = msgs[msgs.length - 1] || {};
+        return `${c.id}:${c.title || ""}:${msgs.length}:${last.role || ""}:${last.text || ""}`;
+      }).join("|");
     }
 
     async function pushToCloud(forceChats) {
@@ -477,8 +481,12 @@
           const row = rows[0];
           const remoteChats = Array.isArray(row.chats) ? row.chats : [];
           const remoteDigest = computeDigest(remoteChats);
+          const prevDigest = computeDigest(state.chats);
           const merged = mergeChats(state.chats, remoteChats);
-          const changed = computeDigest(merged) !== computeDigest(state.chats) || remoteDigest !== state.lastCloudDigest;
+          const mergedDigest = computeDigest(merged);
+
+          const area = document.getElementById("chatArea");
+          const nearBottom = area ? (area.scrollHeight - area.scrollTop - area.clientHeight < 120) : true;
 
           state.chats = merged;
           state.lastCloudDigest = remoteDigest;
@@ -495,9 +503,10 @@
             localStorage.setItem("vm_api_key", state.apiKey);
           }
 
-          if (changed || showNotice) {
+          if (mergedDigest !== prevDigest || remoteDigest !== state.lastCloudDigest || showNotice) {
             renderHistory();
-            renderChat();
+            renderChat(!nearBottom);
+            if (!nearBottom && area) area.scrollTop = area.scrollTop;
           }
           if (showNotice) showToast("Cloud chats synced!");
         } else {
@@ -695,8 +704,9 @@
         </div>`;
     }
 
-    function renderChat() {
+    function renderChat(preserveScroll = false) {
       const area = document.getElementById("chatArea");
+      const prevTop = area.scrollTop;
       const chat = getActiveChat();
       if (!chat || !chat.messages.length) {
         area.innerHTML = renderStarter();
@@ -735,7 +745,7 @@
         el.appendChild(actions);
         area.appendChild(el);
       });
-      area.scrollTop = area.scrollHeight;
+      area.scrollTop = preserveScroll ? prevTop : area.scrollHeight;
     }
 
     function handleFile(e) {
@@ -1019,7 +1029,12 @@
       if (state.userEmail && !document.hidden && !state.isGenerating) {
         syncFromCloud(false);
       }
-    }, 5000);
+    }, 2500);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && state.userEmail && !state.isGenerating) {
+        syncFromCloud(false);
+      }
+    });
   </script>
 </body>
 </html>

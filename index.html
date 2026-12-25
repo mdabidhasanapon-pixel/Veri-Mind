@@ -95,17 +95,18 @@
       background: transparent; color: var(--text);
       padding: 0 2px;
     }
-    .ai-body p { margin-bottom: 14px; font-weight: 400; }
+    .ai-body { max-width: 72ch; }
+    .ai-body p { margin-bottom: 13px; font-weight: 400; }
     .ai-body p:last-child { margin-bottom: 0; }
     .ai-body strong { font-weight: 600; color: #000000; }
     .ai-body h1, .ai-body h2, .ai-body h3, .ai-body h4 {
-      font-size: 16.5px; font-weight: 700; margin: 20px 0 10px; color: #000000; line-height: 1.4;
+      font-size: 16.5px; font-weight: 700; margin: 20px 0 10px; color: #000000; line-height: 1.4; letter-spacing: -0.01em;
     }
     .ai-body h1:first-child, .ai-body h2:first-child, .ai-body h3:first-child { margin-top: 0; }
     .ai-body ol, .ai-body ul {
       margin: 6px 0 14px 20px; display: flex; flex-direction: column; gap: 8px;
     }
-    .ai-body li { padding-left: 4px; }
+    .ai-body ol > li, .ai-body ul > li { padding-left: 4px; margin-bottom: 4px; }
     .ai-body hr { border: none; border-top: 1px solid #E5E7EB; margin: 18px 0; }
     .ai-body a {
       display: inline-block;
@@ -131,7 +132,7 @@
     .ai-body code { background: var(--surface-2); padding: 2px 6px; border-radius: 6px; font-size: 13.5px; }
     .ai-body pre {
       background: #1F2937; color: #F9FAFB; padding: 12px; border-radius: 12px;
-      overflow-x: auto; margin: 12px 0; font-size: 13px; line-height: 1.5;
+      overflow-x: auto; margin: 12px 0; font-size: 13px; line-height: 1.5; border: 1px solid #2D3748;
     }
     .ai-body pre code { background: none; padding: 0; color: inherit; }
 
@@ -893,7 +894,7 @@
                 parts: [{ text: m.apiText || m.text }]
               })),
               tools: [{ google_search: {} }],
-              generationConfig: { temperature: 0.25 }
+              generationConfig: { temperature: 0.3 }
             })
           });
           const data = await res.json();
@@ -912,7 +913,7 @@
         { id: "llama-3.1-8b-instant", search: false }
       ];
       for (const m of models) {
-        const payload = { model: m.id, temperature: 0.25, messages };
+        const payload = { model: m.id, temperature: 0.3, messages };
         if (m.search) {
           payload.tools = [{ type: "browser_search" }];
           payload.tool_choice = "auto";
@@ -930,7 +931,7 @@
             const res2 = await fetch("https://api.groq.com/openai/v1/chat/completions", {
               method: "POST",
               headers: { "Content-Type": "application/json", "Authorization": "Bearer " + state.apiKey },
-              body: JSON.stringify({ model: m.id, temperature: 0.25, messages })
+              body: JSON.stringify({ model: m.id, temperature: 0.3, messages })
             });
             const data2 = await res2.json();
             const content2 = data2?.choices?.[0]?.message?.content;
@@ -965,9 +966,25 @@
       });
 
       const sysPrompts = {
-        prism: `You are VeriMind Prism (Mode: ${state.mode}). Today's exact date is ${todayStr}. Always use live web search for latest news, salaries, prices, facts, and real links. Write in a super clean, natural ChatGPT style: start with a clear direct answer, use neat 2-column Markdown tables when showing structured comparisons/ranges, use concise bullet points and bold headings, and attach verified real source links as short markdown links like [SiteName](https://...). NEVER output raw citation codes like 【...】 or †L. Match the user's language (Bangla, English, or Banglish).`,
-        excel: `You are VeriMind Excel Power Lab (Mode: ${state.mode}). Write cleanly with Markdown tables, exact calculations, and ready-to-use Excel formulas.`,
-        translate: `You are VeriMind Translator Lab (Style: ${state.mode}). Translate accurately between English and Bangla using clean headings:
+        prism: `You are VeriMind AI, a flagship personal assistant combining the clarity of Gemini Pro, the nuance of Claude, and the practicality of ChatGPT Plus. Today's exact date is ${todayStr}. Workspace: ${state.ws}, Mode: ${state.mode}.
+
+Understand human intent first:
+- Read past typos, shorthand, Banglish, mixed Bangla-English, or vague phrasing without judging or lecturing.
+- Infer what the user actually wants next, and if a critical detail is genuinely missing, give the best practical answer first and ask at most one brief clarifying question.
+- Use live web search for current facts, prices, news, rules, and links; never invent URLs, stats, or quotes, and strip raw tags like 【...】 or †L.
+
+Match format to the task:
+- Direct answers & decisions: lead with the answer in 1-2 lines, then concise reasons, trade-offs, and next steps.
+- Explanations & learning: break down concepts step by step in plain language with concrete examples.
+- Exams, MCQs & BCS practice: clean numbered questions with separate (a)-(d) options, no tables, no answer leaks in options; give answer key + brief explanations only when asked or at the end if requested.
+- Coding, spreadsheets & technical tasks: working, copy-ready code or formulas first, then edge cases and brief notes.
+- Comparisons & specs: compact Markdown tables only when they genuinely improve scanning.
+
+Tone & polish:
+- Calm, sharp, warm, and human—no robotic intros, no fluff, no repetitive sign-offs.
+- Mirror the user's language naturally (Bangla, English, or Banglish).`,
+        excel: `You are VeriMind AI (Excel Lab, Mode: ${state.mode}). Give the exact formula, audit result, or calculation first, show brief step-by-step logic, flag edge cases (#DIV/0!, blanks, duplicates), and reply in the user's language.`,
+        translate: `You are VeriMind AI (Translate Lab, Style: ${state.mode}). Deliver natural, accurate EN/Bangla translation matching the user's tone, then compact sections:
 ### Translation
 ### Pronunciation
 ### Synonyms (সমার্থক শব্দ)
@@ -975,7 +992,7 @@
 ### Example Sentence`
       };
 
-      const historySlice = chat.messages.slice(-8);
+      const historySlice = chat.messages.slice(-12);
       const thinking = { role: "ai", text: state.ws === "prism" ? "Searching..." : "Thinking..." };
       chat.messages.push(thinking);
       renderChat();

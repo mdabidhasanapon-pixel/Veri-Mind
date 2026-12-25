@@ -235,7 +235,7 @@
       <div class="field">
         <label>Free Groq API Key (gsk_...) or Gemini Key</label>
         <input type="password" id="apiKeyInput" placeholder="gsk_..." />
-        <span class="hint">100% Free & Card-Free key: <b>console.groq.com</b> → API Keys → Create API Key.</span>
+        <span class="hint">Ekbar save korlei browser-e auto save thakbe. Email login korle account-er satheo bind thakbe.</span>
       </div>
       <div class="field">
         <label>Voice Language</label>
@@ -267,12 +267,17 @@
     const EMAILJS_PUBLIC = "1H5T_ZDhaJXLBE5TU";
     try { if (window.emailjs) emailjs.init(EMAILJS_PUBLIC); } catch {}
 
+    function keyStorageName(email) {
+      return email ? "vm_api_key_" + email.toLowerCase() : "vm_api_key";
+    }
+
+    let initialEmail = localStorage.getItem("vm_user") || "";
     let state = {
       ws: "prism",
       mode: "research",
       lang: "en",
-      userEmail: localStorage.getItem("vm_user") || "",
-      apiKey: localStorage.getItem("vm_api_key") || "",
+      userEmail: initialEmail,
+      apiKey: localStorage.getItem(keyStorageName(initialEmail)) || localStorage.getItem("vm_api_key") || "",
       voiceLang: localStorage.getItem("vm_voice_lang") || "auto",
       chats: [],
       activeId: null,
@@ -450,8 +455,7 @@
           try {
             const wb = XLSX.read(ev.target.result, { type: "array" });
             const ws = wb.Sheets[wb.SheetNames[0]];
-            const csv = XLSX.utils.sheet_to_csv(ws);
-            state.attachment = { name: file.name, data: csv };
+            state.attachment = { name: file.name, data: XLSX.utils.sheet_to_csv(ws) };
             renderAttachment();
           } catch { showToast("Could not read spreadsheet"); }
         };
@@ -472,7 +476,7 @@
         : "";
     }
 
-    async function callGroqWithFallback(messages) {
+    async function callGroq(messages) {
       const model = "openai/gpt-oss-120b";
       try {
         const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -486,9 +490,9 @@
         const data = await res.json();
         const content = data?.choices?.[0]?.message?.content;
         if (res.ok && content) return content;
-        return "Groq request failed:\n" + (data?.error?.message || res.status);
+        return "Groq error: " + (data?.error?.message || res.status);
       } catch (e) {
-        return "Groq request failed:\n" + e.message;
+        return "Network error: " + e.message;
       }
     }
 
@@ -552,7 +556,7 @@
               content: m.apiText || m.text
             }))
           ];
-          thinking.text = await callGroqWithFallback(groqMessages);
+          thinking.text = await callGroq(groqMessages);
         }
       } catch (err) {
         thinking.text = "Network error: " + err.message;
@@ -628,13 +632,20 @@
       if (entered !== state.generatedOtp) { msg.className = "status-err"; msg.textContent = "Wrong code! Try again."; return; }
       state.userEmail = state.pendingEmail;
       localStorage.setItem("vm_user", state.userEmail);
+      const savedForUser = localStorage.getItem(keyStorageName(state.userEmail));
+      if (savedForUser) {
+        state.apiKey = savedForUser;
+      } else if (state.apiKey) {
+        localStorage.setItem(keyStorageName(state.userEmail), state.apiKey);
+      }
       loadChats(); renderChat(); updateAuthUI();
-      showToast("Logged in & synced!");
+      showToast("Logged in & key synced!");
       closeModal("authModal");
     }
     function logout() {
       state.userEmail = "";
       localStorage.removeItem("vm_user");
+      state.apiKey = localStorage.getItem("vm_api_key") || "";
       loadChats(); renderChat(); updateAuthUI();
       showToast("Logged out (Guest Mode)");
       closeModal("authModal");
@@ -643,6 +654,7 @@
     function saveSettings() {
       state.apiKey = document.getElementById("apiKeyInput").value.trim();
       state.voiceLang = document.getElementById("voiceLang").value;
+      localStorage.setItem(keyStorageName(state.userEmail), state.apiKey);
       localStorage.setItem("vm_api_key", state.apiKey);
       localStorage.setItem("vm_voice_lang", state.voiceLang);
       closeModal("settingsModal");

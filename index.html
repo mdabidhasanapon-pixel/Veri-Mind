@@ -348,7 +348,6 @@
       return email ? "vm_api_key_" + email.toLowerCase() : "vm_api_key";
     }
 
-    // Persistent Session Backup (localStorage + IndexedDB + Cookie)
     const SESSION_COOKIE = "vm_session_email";
     const IDB_NAME = "VeriMindSessionDB";
     const IDB_STORE = "sessions";
@@ -575,11 +574,6 @@
           try { localStorage.setItem("vm_chats_" + email, JSON.stringify(merged)); } catch {}
           idbSet("chats_" + email, merged);
 
-          if (!state.activeIds[state.ws]) {
-            const firstWs = merged.find(c => c.ws === state.ws);
-            if (firstWs) state.activeIds[state.ws] = firstWs.id;
-          }
-
           if (row.api_key && !state.apiKey) {
             state.apiKey = row.api_key;
             persistSession(email, state.apiKey);
@@ -664,13 +658,21 @@
       renderChat();
     }
 
-    function goHome() { setWorkspace("prism"); }
+    function goHome() {
+      state.ws = "prism";
+      state.mode = MODES.prism[0].id;
+      state.activeIds.prism = null;
+      document.body.setAttribute("data-ws", "prism");
+      document.querySelectorAll(".ws-tab").forEach(b => b.classList.toggle("active", b.dataset.ws === "prism"));
+      document.getElementById("promptInput").placeholder = PLACEHOLDERS.prism;
+      renderModes();
+      renderChat();
+    }
 
     function setWorkspace(ws) {
       state.ws = ws;
       state.mode = MODES[ws][0].id;
-      const firstWs = state.chats.find(c => c.ws === ws);
-      state.activeIds[ws] = firstWs ? firstWs.id : null;
+      state.activeIds[ws] = null;
       document.body.setAttribute("data-ws", ws);
       document.querySelectorAll(".ws-tab").forEach(b => b.classList.toggle("active", b.dataset.ws === ws));
       document.getElementById("promptInput").placeholder = PLACEHOLDERS[ws];

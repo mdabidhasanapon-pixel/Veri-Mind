@@ -21,6 +21,14 @@
       --copper: #C86D3B;
       --danger: #C23B3B;
     }
+    body[data-ws="excel"] {
+      --accent: #1B7A43;
+      --accent-soft: #E6F5EC;
+    }
+    body[data-ws="translate"] {
+      --accent: #2563EB;
+      --accent-soft: #E8F0FE;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
       font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
@@ -51,9 +59,28 @@
     .ws-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
     main { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-    .empty-state { margin: auto; text-align: center; max-width: 360px; padding: 20px 12px; }
-    .empty-state h2 { font-family: 'Instrument Serif', serif; font-size: 32px; font-weight: 400; margin-bottom: 6px; }
-    .empty-state p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    .starter-card {
+      margin: auto; width: 100%; max-width: 420px; background: var(--surface);
+      border: 1px solid var(--border); border-top: 4px solid var(--accent);
+      border-radius: 16px; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .starter-badge {
+      align-self: flex-start; background: var(--accent-soft); color: var(--accent);
+      font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    }
+    .starter-card h2 { font-family: 'Instrument Serif', serif; font-size: 28px; font-weight: 400; line-height: 1.15; }
+    .starter-list {
+      list-style: none; display: flex; flex-direction: column; gap: 6px;
+      font-size: 13px; color: var(--muted); line-height: 1.45;
+    }
+    .starter-list li strong { color: var(--text); }
+    .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .q-chip {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 10px; padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left;
+    }
+    .q-chip:active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
     .msg {
       max-width: 88%; padding: 11px 14px; border-radius: 14px; font-size: 14px; line-height: 1.6;
@@ -147,7 +174,7 @@
     .status-ok { color: var(--accent); font-size: 12px; font-weight: 600; }
   </style>
 </head>
-<body>
+<body data-ws="prism">
 
   <header>
     <div class="header-top">
@@ -182,11 +209,11 @@
     </div>
   </div>
 
-  <!-- Sidebar / History Vault -->
+  <!-- Sidebar / History Vault (Workspace-wise) -->
   <div class="overlay sidebar-overlay hidden" id="sidebarOverlay" onclick="if(event.target===this) closeSidebar()">
     <div class="sidebar">
       <div class="modal-head">
-        <h3>History</h3>
+        <h3 id="historyTitle">Prism History</h3>
         <button class="icon-btn" onclick="closeSidebar()">✕</button>
       </div>
       <button class="btn-primary" onclick="newChat()">+ New Chat</button>
@@ -233,9 +260,9 @@
         <button class="icon-btn" onclick="closeModal('settingsModal')">✕</button>
       </div>
       <div class="field">
-        <label>Gemini API Key (AQ... / AIza...) — Live Google Search Ready</label>
-        <input type="password" id="apiKeyInput" placeholder="AQ... or AIza..." />
-        <span class="hint">Free key: <b>aistudio.google.com/apikey</b>. Ekbar save korlei browser-e auto save thakbe.</span>
+        <label>Free Groq API Key (gsk_...) — Live Browser Search Ready</label>
+        <input type="password" id="apiKeyInput" placeholder="gsk_..." />
+        <span class="hint">Apnar free Groq key (`gsk_...`) boshiye Save din. Live web search automatic kaj korbe.</span>
       </div>
       <div class="field">
         <label>Voice Language</label>
@@ -246,7 +273,7 @@
         </select>
       </div>
       <button class="btn-primary" onclick="saveSettings()">Save Settings</button>
-      <button class="btn-danger" onclick="clearAllChats()">Clear Current Chats</button>
+      <button class="btn-danger" onclick="clearAllChats()">Clear Current Workspace Chats</button>
     </div>
   </div>
 
@@ -280,7 +307,7 @@
       apiKey: localStorage.getItem(keyStorageName(initialEmail)) || localStorage.getItem("vm_api_key") || "",
       voiceLang: localStorage.getItem("vm_voice_lang") || "auto",
       chats: [],
-      activeId: null,
+      activeIds: { prism: null, excel: null, translate: null },
       attachment: null,
       generatedOtp: null,
       otpExpiry: 0,
@@ -304,13 +331,29 @@
       ]
     };
 
+    const PLACEHOLDERS = {
+      prism: "Ask any question, news, or topic...",
+      excel: "Paste numbers/data, ask a formula, or attach .xlsx/.csv...",
+      translate: "Type English or বাংলা word/sentence to translate..."
+    };
+
     function storage() { return state.userEmail ? localStorage : sessionStorage; }
     function storageKey() { return state.userEmail ? "vm_chats_" + state.userEmail : "vm_guest_chats"; }
+
+    function syncActiveIds() {
+      ["prism", "excel", "translate"].forEach(ws => {
+        const current = state.chats.find(c => c.id === state.activeIds[ws] && c.ws === ws);
+        if (!current) {
+          const first = state.chats.find(c => c.ws === ws);
+          state.activeIds[ws] = first ? first.id : null;
+        }
+      });
+    }
 
     function loadChats() {
       try { state.chats = JSON.parse(storage().getItem(storageKey()) || "[]"); }
       catch { state.chats = []; }
-      state.activeId = state.chats[0]?.id || null;
+      syncActiveIds();
     }
     function saveChats() {
       storage().setItem(storageKey(), JSON.stringify(state.chats));
@@ -354,7 +397,10 @@
     function setWorkspace(ws) {
       state.ws = ws;
       state.mode = MODES[ws][0].id;
+      document.body.setAttribute("data-ws", ws);
       document.querySelectorAll(".ws-tab").forEach(b => b.classList.toggle("active", b.dataset.ws === ws));
+      document.getElementById("promptInput").placeholder = PLACEHOLDERS[ws];
+      syncActiveIds();
       renderModes();
       renderChat();
     }
@@ -373,42 +419,95 @@
 
     function newChat() {
       const id = "c_" + Date.now();
-      state.chats.unshift({ id, title: "New " + state.ws + " chat", ws: state.ws, messages: [] });
-      state.activeId = id;
+      const labels = { prism: "Prism", excel: "Excel", translate: "Translate" };
+      state.chats.unshift({ id, title: "New " + labels[state.ws] + " chat", ws: state.ws, messages: [] });
+      state.activeIds[state.ws] = id;
       saveChats(); renderChat(); closeSidebar();
     }
 
-    function getActiveChat() { return state.chats.find(c => c.id === state.activeId) || null; }
+    function getActiveChat() {
+      const id = state.activeIds[state.ws];
+      return state.chats.find(c => c.id === id && c.ws === state.ws) || null;
+    }
+
+    function useStarter(text) {
+      document.getElementById("promptInput").value = text;
+      sendMessage();
+    }
 
     function renderHistory() {
+      const labels = { prism: "✦ Prism History", excel: "📊 Excel History", translate: "🌐 Translate History" };
+      document.getElementById("historyTitle").textContent = labels[state.ws];
       const notice = document.getElementById("guestNotice");
       notice.textContent = state.userEmail ? "✓ Saved to: " + state.userEmail : "Guest Mode: Closing tab deletes chats.";
       const list = document.getElementById("historyList");
       list.innerHTML = "";
-      state.chats.forEach(c => {
+      const wsChats = state.chats.filter(c => c.ws === state.ws);
+      if (!wsChats.length) {
+        list.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:6px 2px;">No ${state.ws} chats yet.</div>`;
+        return;
+      }
+      wsChats.forEach(c => {
         const div = document.createElement("div");
-        div.className = "hist-item" + (c.id === state.activeId ? " active" : "");
+        div.className = "hist-item" + (c.id === state.activeIds[state.ws] ? " active" : "");
         div.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(c.title)}</span>`;
-        div.onclick = () => { state.activeId = c.id; renderChat(); closeSidebar(); };
+        div.onclick = () => { state.activeIds[state.ws] = c.id; renderChat(); closeSidebar(); };
         list.appendChild(div);
       });
+    }
+
+    function renderStarter() {
+      if (state.ws === "prism") {
+        return `
+          <div class="starter-card">
+            <span class="starter-badge">✦ PRISM — RESEARCH & LIVE SEARCH</span>
+            <h2>${state.lang === "en" ? "VeriMind Prism" : "ভেরিমাইন্ড প্রিজম"}</h2>
+            <ul class="starter-list">
+              <li>• <strong>Ki dorkar:</strong> Jekono proshno, live news, fact-check, ba document (📎) din.</li>
+              <li>• <strong>Language:</strong> English, বাংলা, ba Banglish-e likhte parben.</li>
+            </ul>
+            <div class="quick-chips">
+              <button class="q-chip" onclick="useStarter('Ajker latest news ki?')">📰 Ajker latest news ki?</button>
+              <button class="q-chip" onclick="useStarter('AI ki ebong kivabe kaj kore?')">💡 AI kivabe kaj kore?</button>
+            </div>
+          </div>`;
+      }
+      if (state.ws === "excel") {
+        return `
+          <div class="starter-card">
+            <span class="starter-badge">📊 EXCEL POWER LAB</span>
+            <h2>${state.lang === "en" ? "Excel Power Lab" : "এক্সেল পাওয়ার ল্যাব"}</h2>
+            <ul class="starter-list">
+              <li>• <strong>Ki dorkar:</strong> Niche 📎 diye <strong>.xlsx / .csv</strong> file upload korun, othoba shonkha/table paste korun.</li>
+              <li>• <strong>Ki paben:</strong> Exact total, average, duplicate check, ar ready Excel formula.</li>
+            </ul>
+            <button class="btn-primary" onclick="document.getElementById('fileInput').click()">📎 Upload Excel / CSV File</button>
+            <div class="quick-chips">
+              <button class="q-chip" onclick="useStarter('120, 450, 300, 120 er total, average ar duplicate check koro')">🧮 Sample Math & Audit</button>
+              <button class="q-chip" onclick="useStarter('VLOOKUP formula kivabe likhbo example shoho dao')">ƒ VLOOKUP Formula</button>
+            </div>
+          </div>`;
+      }
+      return `
+        <div class="starter-card">
+          <span class="starter-badge">🌐 TRANSLATOR LAB (EN ⇄ বাংলা)</span>
+          <h2>${state.lang === "en" ? "Translator Lab" : "অনুবাদ ল্যাব"}</h2>
+          <ul class="starter-list">
+            <li>• <strong>Ki dorkar:</strong> Shudhu English ba বাংলা word/sentence likhe pathan.</li>
+            <li>• <strong>Ki paben:</strong> Translation, Pronunciation, Synonyms (সমার্থক), Antonyms (বিপরীত), ar Example.</li>
+          </ul>
+          <div class="quick-chips">
+            <button class="q-chip" onclick="useStarter('Confidence')">🔤 Translate "Confidence"</button>
+            <button class="q-chip" onclick="useStarter('পরিশ্রম')">🔤 Translate "পরিশ্রম"</button>
+          </div>
+        </div>`;
     }
 
     function renderChat() {
       const area = document.getElementById("chatArea");
       const chat = getActiveChat();
       if (!chat || !chat.messages.length) {
-        const titles = {
-          prism: state.lang === "en" ? "VeriMind Prism" : "ভেরিমাইন্ড প্রিজম",
-          excel: state.lang === "en" ? "Excel Power Lab" : "এক্সেল পাওয়ার ল্যাব",
-          translate: state.lang === "en" ? "Translator Lab" : "অনুবাদ ল্যাব"
-        };
-        const descs = {
-          prism: "Deep, accurate answers with Live Google Search & full memory.",
-          excel: "Upload .xlsx/.csv for exact calculations, audits & formulas.",
-          translate: "Translate EN ⇄ বাংলা with auto synonyms & antonyms."
-        };
-        area.innerHTML = `<div class="empty-state"><h2>${titles[state.ws]}</h2><p>${descs[state.ws]}</p></div>`;
+        area.innerHTML = renderStarter();
         return;
       }
       area.innerHTML = "";
@@ -453,6 +552,7 @@
             const ws = wb.Sheets[wb.SheetNames[0]];
             state.attachment = { name: file.name, data: XLSX.utils.sheet_to_csv(ws) };
             renderAttachment();
+            showToast("File attached! Tap Send or type instruction.");
           } catch { showToast("Could not read spreadsheet"); }
         };
         reader.readAsArrayBuffer(file);
@@ -460,6 +560,7 @@
         reader.onload = ev => {
           state.attachment = { name: file.name, data: String(ev.target.result) };
           renderAttachment();
+          showToast("File attached!");
         };
         reader.readAsText(file);
       }
@@ -472,39 +573,16 @@
         : "";
     }
 
-    async function callGeminiWithSearch(systemPrompt, historySlice) {
-      const models = ["gemini-neon", "gemini-3.8-flash", "gemini-3.5-flash-lite"];
-      let lastErr = "No response received.";
-      for (const model of models) {
-        try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": state.apiKey
-            },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemPrompt }] },
-              contents: historySlice.map(m => ({
-                role: m.role === "user" ? "user" : "model",
-                parts: [{ text: m.apiText || m.text }]
-              })),
-              tools: [{ google_search: {} }],
-              generationConfig: { temperature: 0.25 }
-            })
-          });
-          const data = await res.json();
-          const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
-          if (res.ok && text.trim()) return text.trim();
-          lastErr = `${model}: ${data?.error?.message || res.status}`;
-        } catch (e) {
-          lastErr = `${model}: ${e.message}`;
-        }
+    async function callGroq(messages, enableSearch) {
+      const payload = {
+        model: "openai/gpt-oss-120b",
+        temperature: 0.25,
+        messages
+      };
+      if (enableSearch) {
+        payload.tools = [{ type: "browser_search" }];
+        payload.tool_choice = "auto";
       }
-      return "Gemini error: " + lastErr;
-    }
-
-    async function callGroq(messages) {
       try {
         const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
@@ -512,11 +590,12 @@
             "Content-Type": "application/json",
             "Authorization": "Bearer " + state.apiKey
           },
-          body: JSON.stringify({ model: "openai/gpt-oss-120b", temperature: 0.25, messages })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         const content = data?.choices?.[0]?.message?.content;
         if (res.ok && content) return content;
+        if (enableSearch) return await callGroq(messages, false);
         return "Groq error: " + (data?.error?.message || res.status);
       } catch (e) {
         return "Network error: " + e.message;
@@ -528,7 +607,7 @@
       const text = input.value.trim();
       if (!text && !state.attachment) return;
       if (!state.apiKey) {
-        showToast("Add your free Gemini API key in Settings");
+        showToast("Add your free Groq API key in Settings");
         openModal("settingsModal");
         return;
       }
@@ -544,7 +623,7 @@
       saveChats(); renderChat();
 
       const sysPrompts = {
-        prism: `You are VeriMind AI (Mode: ${state.mode}). Always use Google Search for recent or factual queries so your answers are 100% up-to-date. Understand English, Bangla, and Banglish naturally.`,
+        prism: `You are VeriMind Prism (Mode: ${state.mode}). Use browser_search whenever asked about current events, latest news, live scores, prices, or recent facts. Understand English, Bangla, and Banglish naturally.`,
         excel: `You are VeriMind Excel Power Lab (Mode: ${state.mode}). Perform exact step-by-step calculations, check duplicates/blanks, and give ready-to-use Excel formulas.`,
         translate: `You are VeriMind Translator Lab (Style: ${state.mode}). Translate accurately between English and Bangla. Always provide:
 1) **Translation**
@@ -555,23 +634,19 @@
       };
 
       const historySlice = chat.messages.slice(-20);
-      const thinking = { role: "ai", text: "Searching & thinking..." };
+      const thinking = { role: "ai", text: state.ws === "prism" ? "Searching & thinking..." : "Thinking..." };
       chat.messages.push(thinking);
       renderChat();
 
       try {
-        if (state.apiKey.startsWith("AIza") || state.apiKey.startsWith("AQ.")) {
-          thinking.text = await callGeminiWithSearch(sysPrompts[state.ws], historySlice);
-        } else {
-          const groqMessages = [
-            { role: "system", content: sysPrompts[state.ws] },
-            ...historySlice.map(m => ({
-              role: m.role === "user" ? "user" : "assistant",
-              content: m.apiText || m.text
-            }))
-          ];
-          thinking.text = await callGroq(groqMessages);
-        }
+        const groqMessages = [
+          { role: "system", content: sysPrompts[state.ws] },
+          ...historySlice.map(m => ({
+            role: m.role === "user" ? "user" : "assistant",
+            content: m.apiText || m.text
+          }))
+        ];
+        thinking.text = await callGroq(groqMessages, state.ws === "prism");
       } catch (err) {
         thinking.text = "Network error: " + err.message;
       }
@@ -675,11 +750,13 @@
       showToast("Settings saved!");
     }
     function clearAllChats() {
-      state.chats = []; state.activeId = null; saveChats(); renderChat();
-      closeModal("settingsModal"); showToast("Chats cleared");
+      state.chats = state.chats.filter(c => c.ws !== state.ws);
+      state.activeIds[state.ws] = null;
+      saveChats(); renderChat();
+      closeModal("settingsModal"); showToast("Current workspace chats cleared");
     }
 
-    loadChats(); renderModes(); renderChat();
+    loadChats(); setWorkspace("prism");
   </script>
 </body>
 </html>
